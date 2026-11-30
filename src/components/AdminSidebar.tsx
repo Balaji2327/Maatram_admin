@@ -149,7 +149,7 @@ export default function AdminSidebar({
   ];
 
   return (
-    <aside className="w-[72px] bg-white text-slate-800 shrink-0 flex flex-col justify-between border-r border-slate-200/90 min-h-screen shadow-2xs sticky top-0 h-screen select-none">
+    <aside className="w-[72px] bg-white text-slate-800 shrink-0 flex flex-col justify-between border-r border-slate-200/90 min-h-screen shadow-2xs sticky top-0 h-screen select-none print:hidden">
       {/* Top Branding Section & Nav */}
       <div className="flex flex-col flex-1 min-h-0">
         {/* Top App Logo Box */}

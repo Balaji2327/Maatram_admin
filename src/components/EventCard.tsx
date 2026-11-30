@@ -31,6 +31,7 @@ export interface EventCardData {
   status?: "upcoming" | "completed" | "cancelled";
   // Volunteer specific attributes
   mode?: "remote" | "offline";
+  volunteerAudience?: "all" | "alumni" | "student";
   studentVolunteersNeeded?: number;
   alumniVolunteersNeeded?: number;
   taskToComplete?: string;

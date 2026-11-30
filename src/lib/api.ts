@@ -389,8 +389,45 @@ export const adminApi = {
     );
   },
 
+  admitAndCloseApplication: async (
+    id: string,
+    payload: {
+      collegeName: string;
+      department: string;
+      collegeLocation: string;
+      currentYear?: string;
+      closingRemarks?: string;
+      admissionDocument: string;
+    }
+  ): Promise<ApiResponse> => {
+    return callApi(() => apiClient.post(`/admin/applications/${id}/admit-close`, payload));
+  },
+
   saveVideoInterviewSuggestion: (id: string, suggestion: string) =>
     callApi(() => apiClient.patch(`/admin/applications/${encodeURIComponent(id)}/video-interview-suggestion`, { suggestion })),
+
+  getPanelistAdmins: () =>
+    callApi(() => apiClient.get("/admin/panelists/admins")),
+
+  assignPanelists: (
+    id: string,
+    payload: {
+      subAdmin: { id?: string; name: string; email: string };
+      alumni1: { name: string; email: string };
+      alumni2: { name: string; email: string };
+      eventId?: string;
+    }
+  ) => callApi(() => apiClient.patch(`/admin/applications/${encodeURIComponent(id)}/assign-panelists`, payload)),
+
+  savePanelistSuggestion: (id: string, suggestion: string) =>
+    callApi(() => apiClient.patch(`/admin/applications/${encodeURIComponent(id)}/panel-suggestion`, { suggestion })),
+
+  scheduleOrientation: (payload: {
+    applicationIds: string[];
+    startAt: string;
+    endAt: string;
+    meetLink?: string;
+  }) => callApi(() => apiClient.post("/admin/applications/orientation-schedule", payload)),
 
   updateVolunteerSuggestion: async (
     id: string,
@@ -543,6 +580,18 @@ export const adminApi = {
   // Volunteers Directory
   getRegisteredVolunteers: async (): Promise<ApiResponse> => {
     return callApi(() => apiClient.get("/admin/volunteers/list"));
+  },
+
+  requestDistrictVolunteers: async (payload: {
+    district: string;
+    applicantId?: string;
+    applicantName?: string;
+    applicantVillage?: string;
+    message?: string;
+    sendEmail?: boolean;
+    recipients: Array<{ email: string; name: string; role: "student" | "alumni" }>;
+  }): Promise<ApiResponse> => {
+    return callApi(() => apiClient.post("/admin/volunteers/request-district", payload));
   },
 
   logout: () => {

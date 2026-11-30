@@ -60,3 +60,55 @@ body {
   *, *::before, *::after { scroll-behavior: auto !important; }
   :is(.animate-pulse, .animate-bounce, .animate-in) { animation: none; }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  aside, nav, .print\:hidden {
+    display: none !important;
+  }
+  #printable-application-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    width: 100% !important;
+  }
+  #printable-application-sheet > :not(:last-child),
+  #printable-application-sheet .space-y-7 > :not(:last-child),
+  #printable-application-sheet .space-y-6 > :not(:last-child),
+  #printable-application-sheet .space-y-4 > :not(:last-child),
+  #printable-application-sheet .space-y-3 > :not(:last-child) {
+    margin-top: 0 !important;
+    margin-bottom: 8px !important;
+    margin-block-start: 0 !important;
+    margin-block-end: 8px !important;
+  }
+  #printable-application-sheet .grid {
+    gap: 8px !important;
+  }
+  #printable-application-sheet section {
+    padding: 10px 12px !important;
+    margin-bottom: 8px !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  #printable-application-sheet h3,
+  #printable-application-sheet h4 {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  #printable-application-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

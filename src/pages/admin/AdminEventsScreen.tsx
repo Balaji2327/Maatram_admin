@@ -58,6 +58,7 @@ export default function AdminEventsScreen() {
               imageUrl: item.image_url || item.imageUrl || "",
               status: item.status || "upcoming",
               mode: item.mode || "offline",
+              volunteerAudience: item.volunteer_audience || item.volunteerAudience || "all",
               studentVolunteersNeeded: item.student_volunteers_needed ?? item.studentVolunteersNeeded ?? 0,
               alumniVolunteersNeeded: item.alumni_volunteers_needed ?? item.alumniVolunteersNeeded ?? 0,
               taskToComplete: item.task_to_complete || item.taskToComplete || "",
@@ -94,6 +95,7 @@ export default function AdminEventsScreen() {
           imageUrl: item.image_url || item.imageUrl || "",
           status: item.status || "upcoming",
           mode: item.mode || "offline",
+          volunteerAudience: item.volunteer_audience || item.volunteerAudience || "all",
           studentVolunteersNeeded: item.student_volunteers_needed ?? item.studentVolunteersNeeded ?? 0,
           alumniVolunteersNeeded: item.alumni_volunteers_needed ?? item.alumniVolunteersNeeded ?? 0,
           taskToComplete: item.task_to_complete || item.taskToComplete || "",
@@ -135,6 +137,7 @@ export default function AdminEventsScreen() {
 
   // Form Fields
   const [eventMode, setEventMode] = useState<"remote" | "offline">("offline");
+  const [volunteerAudience, setVolunteerAudience] = useState<"all" | "alumni" | "student">("all");
   const [eventTitle, setEventTitle] = useState("");
   const [eventDescription, setEventDescription] = useState("");
   const [studentVolunteersNeeded, setStudentVolunteersNeeded] = useState<number | string>(10);
@@ -257,6 +260,7 @@ export default function AdminEventsScreen() {
     setReadingBanner(false);
     setEditingEventId(null);
     setEventMode("offline");
+    setVolunteerAudience("all");
     setEventTitle("");
     setEventDescription("");
     setStudentVolunteersNeeded(10);
@@ -306,6 +310,7 @@ export default function AdminEventsScreen() {
   const openEditModal = (event: EventCardData) => {
     setEditingEventId(event.id);
     setEventMode(event.mode === "remote" ? "remote" : "offline");
+    setVolunteerAudience(event.volunteerAudience || "all");
     setEventTitle(event.title);
     setEventDescription(event.description);
     setStudentVolunteersNeeded(event.studentVolunteersNeeded ?? 0);
@@ -344,7 +349,7 @@ export default function AdminEventsScreen() {
         return;
       }
     }
-    if (eligibleYears.length === 0) {
+    if (volunteerAudience !== "alumni" && eligibleYears.length === 0) {
       setFormError("Please select at least one eligible student year (1, 2, 3, 4)");
       return;
     }
@@ -359,13 +364,19 @@ export default function AdminEventsScreen() {
       time: startTime && endTime ? `${startTime} - ${endTime}` : startTime || duration,
       location: eventMode === "remote" ? "Online / Remote" : eventLocation.trim(),
       category: eventCategory,
-      targetAudience: `Scholars (Years: ${eligibleYears.join(", ")}) & Alumni`,
+      targetAudience:
+        volunteerAudience === "alumni"
+          ? "Only Alumni Volunteers"
+          : volunteerAudience === "student"
+          ? `Only Student Volunteers (Years: ${eligibleYears.join(", ")})`
+          : `Scholars (Years: ${eligibleYears.join(", ")}) & Alumni`,
       imageUrl: editingEventId && eventImageUrl && !eventImageUrl.startsWith("data:") ? undefined : eventImageUrl,
       status: eventStatus,
       // Specific Volunteer Event Attributes
       mode: eventMode,
-      studentVolunteersNeeded: Number(studentVolunteersNeeded) || 0,
-      alumniVolunteersNeeded: Number(alumniVolunteersNeeded) || 0,
+      volunteerAudience,
+      studentVolunteersNeeded: volunteerAudience === "alumni" ? 0 : Number(studentVolunteersNeeded) || 0,
+      alumniVolunteersNeeded: volunteerAudience === "student" ? 0 : Number(alumniVolunteersNeeded) || 0,
       taskToComplete: taskToComplete.trim(),
       duration: duration.trim(),
       startTime: startTime.trim(),
@@ -664,6 +675,35 @@ export default function AdminEventsScreen() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {/* LEFT COLUMN: Quotas, Task, Schedule/Location, Description */}
                     <div className="space-y-4">
+                      {/* VOLUNTEER AUDIENCE TARGETING */}
+                      <div className="p-3.5 rounded-md bg-black/5 border border-black/15 space-y-2">
+                        <span className="block text-[11px] font-heading font-bold text-black uppercase tracking-wider">
+                          Volunteer Visibility (Who Sees This Event)
+                        </span>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(
+                            [
+                              { id: "all", label: "All Volunteers" },
+                              { id: "alumni", label: "Only Alumni" },
+                              { id: "student", label: "Only Student" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setVolunteerAudience(opt.id)}
+                              className={`py-2 px-2.5 rounded-md text-xs font-bold border transition cursor-pointer ${
+                                volunteerAudience === opt.id
+                                  ? "bg-black text-white border-black"
+                                  : "bg-white text-black border-black/20 hover:bg-black/5"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       {/* SEPARATE VOLUNTEER COUNTS */}
                       <div className="p-3.5 rounded-md bg-black/5 border border-black/15 space-y-2.5">
                         <div className="flex items-center justify-between">

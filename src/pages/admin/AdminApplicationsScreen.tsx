@@ -45,11 +45,12 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import * as XLSX from "xlsx";
-import { adminApi, applicationDocumentUrl, getPhysicalPhotoUrl, getAdminToken, getAdminCachedData, setAdminCachedData } from "../../lib/api";
+import { adminApi, applicationDocumentUrl, getPhysicalPhotoUrl, getAdminToken, getStoredAdminUser, getAdminCachedData, setAdminCachedData } from "../../lib/api";
 import SignOutModal from "../../components/SignOutModal";
 import PageLoader from "../../components/PageLoader";
 import VideoSuggestionRecorder from "../../components/VideoSuggestionRecorder";
 import AdminSidebar, { AdminTab } from "../../components/AdminSidebar";
+import RequestDistrictVolunteerModal from "../../components/admin/RequestDistrictVolunteerModal";
 
 // 5 Mandatory Photos for Physical Verification
 const PHYSICAL_PHOTO_SLOTS = [
@@ -60,10 +61,12 @@ const PHYSICAL_PHOTO_SLOTS = [
   { key: "backward", title: "Backward" },
 ];
 
-function VideoInterviewSuggestion({ id, saved, onSaved }: {
+function VideoInterviewSuggestion({ id, saved, onSaved, isPanelist = false, label = "Phase 3 interview suggestion" }: {
   id: string;
   saved: string;
   onSaved: (suggestion: string) => void;
+  isPanelist?: boolean;
+  label?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [dictating, setDictating] = useState(false);
@@ -74,7 +77,9 @@ function VideoInterviewSuggestion({ id, saved, onSaved }: {
   async function save() {
     setSaving(true);
     setMessage("");
-    const response = await adminApi.saveVideoInterviewSuggestion(id, value.trim());
+    const response = isPanelist
+      ? await adminApi.savePanelistSuggestion(id, value.trim())
+      : await adminApi.saveVideoInterviewSuggestion(id, value.trim());
     if (response.success) {
       onSaved(value.trim());
       setDraft(null);
@@ -86,7 +91,7 @@ function VideoInterviewSuggestion({ id, saved, onSaved }: {
   }
 
   return <fieldset disabled={saving} className="space-y-2 border-t border-black/15 pt-3">
-    <label htmlFor="video-interview-suggestion" className="block text-sm font-bold">Phase 3 interview suggestion</label>
+    <label htmlFor="video-interview-suggestion" className="block text-sm font-bold">{label}</label>
     <textarea id="video-interview-suggestion" rows={3} value={value}
       className="w-full rounded-md border border-black/20 p-2 text-sm"
       onChange={event => { setDraft(event.target.value); setMessage(""); }} />
@@ -366,6 +371,38 @@ export default function AdminApplicationsScreen() {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusUpdateMessage, setStatusUpdateMessage] = useState("");
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
+  const [onlyMyPanelTasks, setOnlyMyPanelTasks] = useState(false);
+  const [isAssignPanelModalOpen, setIsAssignPanelModalOpen] = useState(false);
+  const [isAssigningPanelists, setIsAssigningPanelists] = useState(false);
+  const [panelAssignError, setPanelAssignError] = useState("");
+  const [panelSubAdmins, setPanelSubAdmins] = useState<any[]>([]);
+  const [selectedSubAdminEmail, setSelectedSubAdminEmail] = useState("");
+  const [panelEventId, setPanelEventId] = useState("");
+  const [selectedPanelAlumni, setSelectedPanelAlumni] = useState<string[]>([]);
+  const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(false);
+  const [isSchedulingOrientation, setIsSchedulingOrientation] = useState(false);
+  const [orientationError, setOrientationError] = useState("");
+  const [orientationForm, setOrientationForm] = useState({
+    applicationIds: [] as string[],
+    date: "",
+    startTime: "15:00",
+    endTime: "16:00",
+    meetLink: "",
+  });
+  const currentAdmin = useMemo(() => getStoredAdminUser(), []);
+  const currentAdminEmail = String(currentAdmin?.email || "").trim().toLowerCase();
+  const [isCloseAdmitModalOpen, setIsCloseAdmitModalOpen] = useState(false);
+  const [isClosingApplication, setIsClosingApplication] = useState(false);
+  const [admitError, setAdmitError] = useState("");
+  const [admitForm, setAdmitForm] = useState({
+    collegeName: "",
+    department: "",
+    collegeLocation: "",
+    currentYear: "1st Year",
+    closingRemarks: "",
+    admissionDocument: "",
+    admissionDocumentName: "",
+  });
 
   // Volunteer Suggestions & Sync States
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
@@ -433,6 +470,7 @@ export default function AdminApplicationsScreen() {
 
   // Volunteer Televerification & Physical Verification Assignment Modal States
   const [isAssignVolunteerModalOpen, setIsAssignVolunteerModalOpen] = useState(false);
+  const [isRequestDistrictModalOpen, setIsRequestDistrictModalOpen] = useState(false);
   const [assignVolunteerPhase, setAssignVolunteerPhase] = useState<"televerification" | "physical">("televerification");
   const [volunteersList, setVolunteersList] = useState<any[]>([]);
   const [eventsList, setEventsList] = useState<any[]>([]);
@@ -459,25 +497,48 @@ export default function AdminApplicationsScreen() {
     setVolunteerRoleFilter("all");
     setRosterError("");
 
+    const findMatchingPhysicalEvent = (evList: any[], volDir: any[]) =>
+      evList.find((ev: any) =>
+        eventRoster(ev, volDir).some((v: any) => {
+          const m = getVolunteerLocationMatch(v);
+          return m.volAvailable && m.districtMatch;
+        })
+      );
+
     const cachedEvents = eventsList.length > 0 ? eventsList : getAdminCachedData<any[]>("volunteer_events") || [];
     const cachedVolunteers = volunteersList.length > 0 ? volunteersList : getAdminCachedData<any[]>("registered_volunteers") || [];
 
     if (cachedEvents.length > 0) {
       setEventsList(cachedEvents);
       if (cachedVolunteers.length > 0) setVolunteersList(cachedVolunteers);
-      const previous = phase === "physical" ? selectedApplicant?.physical_event_id : selectedApplicant?.tele_event_id;
-      if (cachedEvents.some((ev: any) => String(ev.id) === String(previous))) {
-        setSelectedEventId(String(previous));
+
+      if (phase === "physical") {
+        const matchedEv = findMatchingPhysicalEvent(cachedEvents, cachedVolunteers);
+        if (!matchedEv) {
+          setIsRequestDistrictModalOpen(true);
+          return;
+        }
+        const previous = selectedApplicant?.physical_event_id;
+        const prevValid = cachedEvents.some(
+          (ev: any) =>
+            String(ev.id) === String(previous) &&
+            eventRoster(ev, cachedVolunteers).some((v: any) => {
+              const m = getVolunteerLocationMatch(v);
+              return m.volAvailable && m.districtMatch;
+            })
+        );
+        setSelectedEventId(prevValid ? String(previous) : String(matchedEv.id));
       } else {
-        setSelectedEventId("");
+        const previous = selectedApplicant?.tele_event_id;
+        setSelectedEventId(cachedEvents.some((ev: any) => String(ev.id) === String(previous)) ? String(previous) : "");
       }
       setIsLoadingVolunteers(false);
+      setIsAssignVolunteerModalOpen(true);
     } else {
       setSelectedEventId("");
       setIsLoadingVolunteers(true);
+      if (phase !== "physical") setIsAssignVolunteerModalOpen(true);
     }
-
-    setIsAssignVolunteerModalOpen(true);
 
     const request = ++rosterRequest.current;
     try {
@@ -486,19 +547,42 @@ export default function AdminApplicationsScreen() {
       ]);
       if (request !== rosterRequest.current) return;
       if (!events.success || !Array.isArray(events.data)) throw new Error("Could not load event enrollments.");
+      const dirData = directory?.success && Array.isArray(directory.data) ? directory.data : cachedVolunteers;
       setEventsList(events.data);
       setAdminCachedData("volunteer_events", events.data);
       if (directory?.success && Array.isArray(directory.data)) {
         setVolunteersList(directory.data);
         setAdminCachedData("registered_volunteers", directory.data);
       }
-      const previous = phase === "physical" ? selectedApplicant?.physical_event_id : selectedApplicant?.tele_event_id;
-      if (events.data.some((ev: any) => String(ev.id) === String(previous))) {
-        setSelectedEventId(String(previous));
+
+      if (phase === "physical") {
+        const matchedEv = findMatchingPhysicalEvent(events.data, dirData);
+        if (!matchedEv) {
+          setIsAssignVolunteerModalOpen(false);
+          setIsRequestDistrictModalOpen(true);
+          return;
+        }
+        const previous = selectedApplicant?.physical_event_id;
+        const prevValid = events.data.some(
+          (ev: any) =>
+            String(ev.id) === String(previous) &&
+            eventRoster(ev, dirData).some((v: any) => {
+              const m = getVolunteerLocationMatch(v);
+              return m.volAvailable && m.districtMatch;
+            })
+        );
+        setSelectedEventId(prevValid ? String(previous) : String(matchedEv.id));
+        setIsAssignVolunteerModalOpen(true);
+      } else {
+        const previous = selectedApplicant?.tele_event_id;
+        if (events.data.some((ev: any) => String(ev.id) === String(previous))) {
+          setSelectedEventId(String(previous));
+        }
       }
     } catch {
       if (request === rosterRequest.current && cachedEvents.length === 0) {
         setRosterError("Could not load event enrollments. Close and reopen to try again.");
+        setIsAssignVolunteerModalOpen(true);
       }
     } finally {
       if (request === rosterRequest.current) setIsLoadingVolunteers(false);
@@ -651,6 +735,9 @@ export default function AdminApplicationsScreen() {
     let result = [...applications];
 
     // Status filter
+    if (onlyMyPanelTasks && currentAdminEmail) {
+      result = result.filter((a) => String(a.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail);
+    }
     if (statusFilter !== "all") {
       result = result.filter((a) => a.status === statusFilter);
     }
@@ -969,6 +1056,23 @@ export default function AdminApplicationsScreen() {
         };
       case "physical_verification_done":
       case "home_visit_done":
+        return {
+          nextStatus: "orientation_scheduled",
+          buttonText: "Schedule Online Orientation",
+          icon: CalendarDaysIcon,
+          badgeText: "Phase 2: Physical Verification Cleared",
+          nextStage: "Online Orientation",
+          nextStageStatus: "Orientation Scheduled",
+        };
+      case "orientation_scheduled":
+        return {
+          nextStatus: "video_interview_in_progress",
+          buttonText: "Move to Phase 3 (Video Call Interview)",
+          icon: VideoCameraIcon,
+          badgeText: "Online Orientation Scheduled",
+          nextStage: "Phase 3: Video Call Interview",
+          nextStageStatus: "Ready for Panel Assignment",
+        };
       case "video_interview_in_progress":
         return {
           nextStatus: "video_interview_done",
@@ -995,14 +1099,254 @@ export default function AdminApplicationsScreen() {
     }
   };
 
+  const openAssignPanelistsModal = async () => {
+    if (!selectedApplicant) return;
+    setPanelAssignError("");
+    setSelectedSubAdminEmail(selectedApplicant.panel_subadmin_email || "");
+    setPanelEventId(selectedApplicant.panel_event_id || "");
+    const existingAlumni = [selectedApplicant.panel_alumni_1_email, selectedApplicant.panel_alumni_2_email]
+      .map((e) => String(e || "").trim().toLowerCase())
+      .filter(Boolean);
+    setSelectedPanelAlumni(existingAlumni);
+    setIsAssignPanelModalOpen(true);
+
+    try {
+      const [adminsRes, eventsRes, volRes] = await Promise.all([
+        adminApi.getPanelistAdmins().catch(() => null),
+        eventsList.length ? Promise.resolve({ success: true, data: eventsList }) : adminApi.getEvents().catch(() => null),
+        volunteersList.length ? Promise.resolve({ success: true, data: volunteersList }) : adminApi.getRegisteredVolunteers().catch(() => null),
+      ]);
+      if (adminsRes?.success && Array.isArray(adminsRes.data)) {
+        setPanelSubAdmins(adminsRes.data);
+      }
+      if (eventsRes?.success && Array.isArray(eventsRes.data) && eventsList.length === 0) {
+        setEventsList(eventsRes.data);
+      }
+      if (volRes?.success && Array.isArray(volRes.data) && volunteersList.length === 0) {
+        setVolunteersList(volRes.data);
+      }
+    } catch {}
+  };
+
+  const panelAlumniCandidates = useMemo(() => {
+    const selectedEv = eventsList.find((ev) => String(ev.id) === String(panelEventId));
+    if (selectedEv) {
+      const roster = eventRoster(selectedEv, volunteersList);
+      return roster.filter((v) => String(v.role || "").toLowerCase() === "alumni");
+    }
+    return volunteersList.filter((v) => String(v.role || "").toLowerCase() === "alumni");
+  }, [eventsList, volunteersList, panelEventId]);
+
+  const togglePanelAlumni = (email: string) => {
+    const clean = email.trim().toLowerCase();
+    setSelectedPanelAlumni((prev) => {
+      if (prev.includes(clean)) return prev.filter((e) => e !== clean);
+      if (prev.length >= 2) return [prev[1], clean];
+      return [...prev, clean];
+    });
+  };
+
+  const handleAssignPanelists = async () => {
+    if (!selectedApplicant || isAssigningPanelists) return;
+    const subAdmin = panelSubAdmins.find((a) => String(a.email).trim().toLowerCase() === selectedSubAdminEmail.trim().toLowerCase());
+    if (!subAdmin) {
+      setPanelAssignError("Please select 1 Sub-Admin for the panel.");
+      return;
+    }
+    if (selectedPanelAlumni.length !== 2) {
+      setPanelAssignError("Please select exactly 2 Alumni panelists.");
+      return;
+    }
+    const a1 = panelAlumniCandidates.find((v) => String(v.email).trim().toLowerCase() === selectedPanelAlumni[0]) || { name: selectedPanelAlumni[0], email: selectedPanelAlumni[0] };
+    const a2 = panelAlumniCandidates.find((v) => String(v.email).trim().toLowerCase() === selectedPanelAlumni[1]) || { name: selectedPanelAlumni[1], email: selectedPanelAlumni[1] };
+
+    setIsAssigningPanelists(true);
+    setPanelAssignError("");
+    try {
+      const res = await adminApi.assignPanelists(selectedApplicant.id, {
+        subAdmin: { id: subAdmin.id, name: subAdmin.name, email: subAdmin.email },
+        alumni1: { name: a1.name || a1.email, email: a1.email },
+        alumni2: { name: a2.name || a2.email, email: a2.email },
+        eventId: panelEventId || undefined,
+      });
+      if (res.success) {
+        const updatedApp = { ...selectedApplicant, ...(res.data || {}), status: "video_interview_in_progress" };
+        setSelectedApplicant(updatedApp);
+        setApplications((prev) => prev.map((a) => (a.id === selectedApplicant.id ? updatedApp : a)));
+        setIsAssignPanelModalOpen(false);
+        setStatusUpdateMessage("3-member Phase 3 Panel (1 Sub-Admin + 2 Alumni) assigned!");
+        setTimeout(() => setStatusUpdateMessage(""), 4000);
+      } else {
+        setPanelAssignError(res.message || "Failed to assign panelists.");
+      }
+    } catch (err: any) {
+      setPanelAssignError(err?.message || "Failed to assign panelists.");
+    } finally {
+      setIsAssigningPanelists(false);
+    }
+  };
+
+  const openOrientationModal = (targetIds?: string[]) => {
+    const ids =
+      targetIds && targetIds.length > 0
+        ? targetIds
+        : applications
+            .filter((a) => a.status === "physical_verification_done" || a.status === "home_visit_done")
+            .map((a) => a.id);
+    const today = new Date().toISOString().split("T")[0];
+    setOrientationError("");
+    setOrientationForm({
+      applicationIds: ids,
+      date: today,
+      startTime: "15:00",
+      endTime: "16:00",
+      meetLink: selectedApplicant?.orientation_meet_link || "",
+    });
+    setIsOrientationModalOpen(true);
+  };
+
+  const handleScheduleOrientation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSchedulingOrientation) return;
+    if (orientationForm.applicationIds.length === 0) {
+      setOrientationError("Select at least one applicant for orientation.");
+      return;
+    }
+    const startAt = new Date(`${orientationForm.date}T${orientationForm.startTime}:00`);
+    const endAt = new Date(`${orientationForm.date}T${orientationForm.endTime}:00`);
+    if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()) || endAt <= startAt) {
+      setOrientationError("End time must be after start time.");
+      return;
+    }
+
+    setIsSchedulingOrientation(true);
+    setOrientationError("");
+    try {
+      const res = await adminApi.scheduleOrientation({
+        applicationIds: orientationForm.applicationIds,
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+        meetLink: orientationForm.meetLink.trim() || undefined,
+      });
+      if (res.success) {
+        const updatedMap = new Map<string, any>();
+        (Array.isArray(res.data) ? res.data : []).forEach((item: any) => {
+          if (item?.id) updatedMap.set(item.id, item);
+        });
+        setApplications((prev) =>
+          prev.map((a) => (updatedMap.has(a.id) ? { ...a, ...updatedMap.get(a.id), status: "orientation_scheduled" } : a))
+        );
+        if (selectedApplicant && updatedMap.has(selectedApplicant.id)) {
+          setSelectedApplicant((prev: any) => (prev ? { ...prev, ...updatedMap.get(prev.id), status: "orientation_scheduled" } : prev));
+        }
+        setIsOrientationModalOpen(false);
+        setStatusUpdateMessage(`Online Orientation scheduled for ${updatedMap.size} applicant(s).`);
+        setTimeout(() => setStatusUpdateMessage(""), 4500);
+      } else {
+        setOrientationError(res.message || "Failed to schedule orientation.");
+      }
+    } catch (err: any) {
+      setOrientationError(err?.message || "Failed to schedule orientation.");
+    } finally {
+      setIsSchedulingOrientation(false);
+    }
+  };
+
   // Handle Move to Next Phase (Sequential progression across 4 phases)
   const handleMoveNextPhase = () => {
     if (!selectedApplicant) return;
-    if (getNextPhaseAction(selectedApplicant.status)?.nextStatus === "video_interview_done") {
+    const nextStatus = getNextPhaseAction(selectedApplicant.status)?.nextStatus;
+    if (nextStatus === "orientation_scheduled") {
+      openOrientationModal([selectedApplicant.id]);
+      return;
+    }
+    if (nextStatus === "video_interview_done") {
       setInterviewLocation(selectedApplicant.direct_interview_location || "");
       return;
     }
+    if (nextStatus === "selected") {
+      setAdmitError("");
+      setAdmitForm({
+        collegeName: selectedApplicant.admitted_college || selectedApplicant.preferred_college || "",
+        department: selectedApplicant.admitted_department || selectedApplicant.preferred_course || "",
+        collegeLocation: selectedApplicant.admitted_location || selectedApplicant.district || "",
+        currentYear: selectedApplicant.admitted_year || "1st Year",
+        closingRemarks: selectedApplicant.admission_closing_remarks || "",
+        admissionDocument: "",
+        admissionDocumentName: "",
+      });
+      setIsCloseAdmitModalOpen(true);
+      return;
+    }
     void advancePhase();
+  };
+
+  const handleAdmissionDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setAdmitError("Document size must be 10 MB or less.");
+      return;
+    }
+    setAdmitError("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAdmitForm((prev) => ({
+        ...prev,
+        admissionDocument: String(reader.result || ""),
+        admissionDocumentName: file.name,
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCloseAndAdmitSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedApplicant || isClosingApplication) return;
+    if (!admitForm.collegeName.trim() || !admitForm.department.trim() || !admitForm.collegeLocation.trim()) {
+      setAdmitError("Please fill in College Name, Department, and College Location.");
+      return;
+    }
+    if (!admitForm.admissionDocument) {
+      setAdmitError("Please upload the student's admission / allotment document.");
+      return;
+    }
+
+    setIsClosingApplication(true);
+    setAdmitError("");
+    try {
+      const res = await adminApi.admitAndCloseApplication(selectedApplicant.id, {
+        collegeName: admitForm.collegeName.trim(),
+        department: admitForm.department.trim(),
+        collegeLocation: admitForm.collegeLocation.trim(),
+        currentYear: admitForm.currentYear.trim() || "1st Year",
+        closingRemarks: admitForm.closingRemarks.trim(),
+        admissionDocument: admitForm.admissionDocument,
+      });
+
+      if (res.success) {
+        const respData = res.data || {};
+        const updatedApp = {
+          ...selectedApplicant,
+          ...respData,
+          status: "selected",
+          current_stage: "admitted",
+          stage_status: "Application Closed & Admitted",
+          application_closed: true,
+        };
+        setSelectedApplicant(updatedApp);
+        setApplications((prev) => prev.map((a) => (a.id === selectedApplicant.id ? updatedApp : a)));
+        setIsCloseAdmitModalOpen(false);
+        setStatusUpdateMessage("Application closed & admission confirmed! Student portal access is now unlocked.");
+        setTimeout(() => setStatusUpdateMessage(""), 5000);
+      } else {
+        setAdmitError(res.message || "Failed to close application and confirm admission.");
+      }
+    } catch (err: any) {
+      setAdmitError(err?.message || "Error closing application.");
+    } finally {
+      setIsClosingApplication(false);
+    }
   };
 
   const advancePhase = async (location?: string) => {
@@ -1590,6 +1934,13 @@ export default function AdminApplicationsScreen() {
     window.print();
   };
 
+  const handlePrintApplicantRow = (app: any) => {
+    handleSelectApplicant(app);
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  };
+
   // Sign out
   // Status Badge Helper
   const getStatusBadge = (status: string) => {
@@ -1626,6 +1977,23 @@ export default function AdminApplicationsScreen() {
         );
       case "physical_verification_done":
       case "home_visit_done":
+        return {
+          nextStatus: "orientation_scheduled",
+          buttonText: "Schedule Online Orientation",
+          icon: CalendarDaysIcon,
+          badgeText: "Phase 2: Physical Verification Cleared",
+          nextStage: "Online Orientation",
+          nextStageStatus: "Orientation Scheduled",
+        };
+      case "orientation_scheduled":
+        return {
+          nextStatus: "video_interview_in_progress",
+          buttonText: "Move to Phase 3 (Video Call Interview)",
+          icon: VideoCameraIcon,
+          badgeText: "Online Orientation Scheduled",
+          nextStage: "Phase 3: Video Call Interview",
+          nextStageStatus: "Ready for Panel Assignment",
+        };
       case "video_interview_in_progress":
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-brand/15 text-black border border-brand/60">
@@ -1688,7 +2056,7 @@ export default function AdminApplicationsScreen() {
   }, [applications]);
 
   return (
-    <div className="min-h-screen bg-white text-black font-primary flex">
+    <div className="min-h-screen bg-white text-black font-primary flex print:block print:min-h-0">
       {/* 1. Dedicated Admin Sidebar Component */}
       <AdminSidebar
         activeTab="applications"
@@ -1703,9 +2071,9 @@ export default function AdminApplicationsScreen() {
       />
 
       {/* 2. Main Body Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 bg-white">
+      <div className="flex-1 flex flex-col min-w-0 bg-white print:block">
         {/* Main Content Area */}
-        <main className="w-full px-4 sm:px-6 lg:px-10 py-8 space-y-6 flex-1">
+        <main className="w-full px-4 sm:px-6 lg:px-10 py-8 space-y-6 flex-1 print:p-0 print:py-0">
           {isRestoringApplicant && !selectedApplicant ? (
             <PageLoader />
           ) : selectedApplicant ? (
@@ -1713,7 +2081,7 @@ export default function AdminApplicationsScreen() {
             <div className="w-full space-y-6 animate-in fade-in duration-200">
               {/* Status Update Banner */}
               {statusUpdateMessage && (
-                <div className="p-4 bg-brand/15 border border-brand/60 rounded-lg flex items-center justify-between animate-in fade-in">
+                <div className="p-4 bg-brand/15 border border-brand/60 rounded-lg flex items-center justify-between animate-in fade-in print:hidden">
                   <div className="flex items-center gap-2.5 text-black text-xs font-bold">
                     <CheckCircleIcon className="w-5 h-5 text-black shrink-0" />
                     <span>{statusUpdateMessage}</span>
@@ -1729,14 +2097,14 @@ export default function AdminApplicationsScreen() {
               )}
 
               {/* Official Trust Application Sheet */}
-              <div className="bg-white border border-black/15 rounded-xl p-6 sm:p-10 space-y-7">
+              <div id="printable-application-sheet" className="bg-white border border-black/15 rounded-xl p-6 sm:p-10 space-y-7">
                 {/* Trust Letterhead Header */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b-2 border-black gap-4">
                   <div className="flex items-center gap-4">
                     <button
                       type="button"
                       onClick={handleCloseApplicant}
-                      className="p-2 -ml-2 text-black/65 hover:text-black rounded-md hover:bg-black/5 transition cursor-pointer shrink-0"
+                      className="p-2 -ml-2 text-black/65 hover:text-black rounded-md hover:bg-black/5 transition cursor-pointer shrink-0 print:hidden"
                       title="Back to Applicants List"
                     >
                       <ArrowLeftIcon className="w-5 h-5" />
@@ -1771,7 +2139,7 @@ export default function AdminApplicationsScreen() {
                     <button
                       type="button"
                       onClick={handlePrint}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-black/5 border border-black/15 rounded-md text-xs font-bold text-black transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-black/5 border border-black/15 rounded-md text-xs font-bold text-black transition cursor-pointer print:hidden"
                       title="Print official application form"
                     >
                       <PrinterIcon className="w-4 h-4 text-black/65" />
@@ -1780,7 +2148,116 @@ export default function AdminApplicationsScreen() {
                   </div>
                 </div>
 
+                {/* PRINT-ONLY DOCUMENT SUMMARY & VOLUNTEER SUGGESTIONS */}
+                <div className="hidden print:block space-y-4">
+                  <div className="rounded-lg border border-black/25 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-black/60">Application No.</span>
+                      <span className="font-mono font-bold text-black">{selectedApplicant.application_number || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-black/60">Applicant Name</span>
+                      <span className="font-bold text-black">{selectedApplicant.full_name || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-black/60">Current Status</span>
+                      <span className="font-bold text-black uppercase">{String(selectedApplicant.status || "submitted").replace(/_/g, " ")}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-black/60">12th Cutoff / District</span>
+                      <span className="font-bold text-black">{selectedApplicant.twelfth_cutoff || "—"} • {selectedApplicant.district || "—"}</span>
+                    </div>
+                  </div>
+
+                  {(selectedApplicant.tele_volunteer_suggestion ||
+                    selectedApplicant.volunteer_suggestion ||
+                    selectedApplicant.physical_volunteer_suggestion ||
+                    selectedApplicant.panel_subadmin_suggestion ||
+                    selectedApplicant.panel_alumni_1_suggestion ||
+                    selectedApplicant.panel_alumni_2_suggestion ||
+                    selectedApplicant.video_volunteer_suggestion ||
+                    selectedApplicant.admitted_college) && (
+                    <section className="space-y-3 rounded-lg border border-black/25 p-4">
+                      <h3 className="font-heading text-sm font-bold uppercase tracking-wider border-b border-black/20 pb-2">
+                        Volunteer Suggestions &amp; Selection Verification Report
+                      </h3>
+
+                      {(selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion) && (
+                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                          <div className="font-bold uppercase text-[11px] text-black">
+                            Phase 1 — Televerification ({selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Volunteer"})
+                          </div>
+                          <p className="text-black whitespace-pre-wrap">
+                            {selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion}
+                          </p>
+                        </div>
+                      )}
+
+                      {selectedApplicant.physical_volunteer_suggestion && (
+                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                          <div className="font-bold uppercase text-[11px] text-black">
+                            Phase 2 — Physical Verification ({selectedApplicant.physical_volunteer_name || "Volunteer"})
+                          </div>
+                          <p className="text-black whitespace-pre-wrap">{selectedApplicant.physical_volunteer_suggestion}</p>
+                          {selectedApplicant.physical_student_description && (
+                            <p className="text-black/80 pt-1">
+                              <strong>Home / Student Notes:</strong> {selectedApplicant.physical_student_description}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {(selectedApplicant.panel_subadmin_suggestion ||
+                        selectedApplicant.panel_alumni_1_suggestion ||
+                        selectedApplicant.panel_alumni_2_suggestion ||
+                        selectedApplicant.video_volunteer_suggestion) && (
+                        <div className="rounded border border-black/15 p-3 text-xs space-y-1.5">
+                          <div className="font-bold uppercase text-[11px] text-black">
+                            Phase 3 — Video Call Interview Panel Suggestions
+                          </div>
+                          {selectedApplicant.panel_subadmin_suggestion && (
+                            <p><strong>Sub-Admin ({selectedApplicant.panel_subadmin_name || "Sub-Admin"}):</strong> {selectedApplicant.panel_subadmin_suggestion}</p>
+                          )}
+                          {selectedApplicant.panel_alumni_1_suggestion && (
+                            <p><strong>Alumni 1 ({selectedApplicant.panel_alumni_1_name || "Alumni 1"}):</strong> {selectedApplicant.panel_alumni_1_suggestion}</p>
+                          )}
+                          {selectedApplicant.panel_alumni_2_suggestion && (
+                            <p><strong>Alumni 2 ({selectedApplicant.panel_alumni_2_name || "Alumni 2"}):</strong> {selectedApplicant.panel_alumni_2_suggestion}</p>
+                          )}
+                          {!selectedApplicant.panel_subadmin_suggestion &&
+                            !selectedApplicant.panel_alumni_1_suggestion &&
+                            !selectedApplicant.panel_alumni_2_suggestion &&
+                            selectedApplicant.video_volunteer_suggestion && (
+                              <p className="whitespace-pre-wrap">{selectedApplicant.video_volunteer_suggestion}</p>
+                          )}
+                        </div>
+                      )}
+
+                      {(selectedApplicant.direct_interview_location || selectedApplicant.admitted_college) && (
+                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                          <div className="font-bold uppercase text-[11px] text-black">
+                            Phase 4 — Direct Interview &amp; Final Admission
+                          </div>
+                          {selectedApplicant.direct_interview_location && (
+                            <p><strong>Interview Location:</strong> {selectedApplicant.direct_interview_location}</p>
+                          )}
+                          {selectedApplicant.admitted_college && (
+                            <p>
+                              <strong>Admitted College:</strong> {selectedApplicant.admitted_college} — {selectedApplicant.admitted_department} ({selectedApplicant.admitted_location}
+                              {selectedApplicant.admitted_year ? `, ${selectedApplicant.admitted_year}` : ""})
+                            </p>
+                          )}
+                          {selectedApplicant.admission_closing_remarks && (
+                            <p><strong>Closing Remarks:</strong> {selectedApplicant.admission_closing_remarks}</p>
+                          )}
+                        </div>
+                      )}
+                    </section>
+                  )}
+                </div>
+
                 {/* 4-PHASE SELECTION & VERIFICATION PIPELINE */}
+                <div className="print:hidden">
                 {(() => {
                   // Rule: Once admin rejects the application, NO verification box, NO suggestion, NO reassign volunteer option.
                   // Only student details alone show.
@@ -1801,18 +2278,57 @@ export default function AdminApplicationsScreen() {
                             </div>
                             <div>
                               <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
-                                Admission Confirmed for Free Higher Education
+                                Admission Confirmed &amp; Application Closed
                               </h4>
                               <p className="text-xs text-black/90 mt-0.5">
-                                Candidate has successfully cleared all 4 verification phases: Televerification, Physical Verification, Video Call Interview, and Direct Interview.
+                                Candidate has cleared all 4 verification phases and is unlocked for the Student &amp; Alumni Portal.
                               </p>
                             </div>
                           </div>
                           <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-brand/15 text-black border border-brand/60 text-xs font-bold rounded-md">
                             <CheckCircleIcon className="w-4 h-4 text-black" />
-                            Admission Letter Granted
+                            Application Closed
                           </span>
                         </div>
+                        {(selectedApplicant.admitted_college || selectedApplicant.admitted_department || selectedApplicant.admitted_location || selectedApplicant.admission_document_url) && (
+                          <div className="mt-4 pt-4 border-t border-black/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                            {selectedApplicant.admitted_college && (
+                              <div className="bg-black/5 rounded-md p-2.5">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">College</span>
+                                <span className="font-semibold text-black">{selectedApplicant.admitted_college}</span>
+                              </div>
+                            )}
+                            {selectedApplicant.admitted_department && (
+                              <div className="bg-black/5 rounded-md p-2.5">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Department</span>
+                                <span className="font-semibold text-black">{selectedApplicant.admitted_department}</span>
+                              </div>
+                            )}
+                            {selectedApplicant.admitted_location && (
+                              <div className="bg-black/5 rounded-md p-2.5">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Location &amp; Year</span>
+                                <span className="font-semibold text-black">
+                                  {selectedApplicant.admitted_location}{selectedApplicant.admitted_year ? ` • ${selectedApplicant.admitted_year}` : ""}
+                                </span>
+                              </div>
+                            )}
+                            {selectedApplicant.admission_document_url && (
+                              <div className="bg-black/5 rounded-md p-2.5 flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Admission Document</span>
+                                  <span className="font-semibold text-black">Stored in S3</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewImage({ url: selectedApplicant.admission_document_url, title: "Admission / Allotment Document" })}
+                                  className="px-2.5 py-1.5 bg-black text-white text-[11px] font-bold rounded cursor-pointer hover:bg-black/85"
+                                >
+                                  View
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   }
@@ -2364,6 +2880,7 @@ export default function AdminApplicationsScreen() {
                   if (
                     selectedApplicant.status === "physical_verification_done" ||
                     selectedApplicant.status === "home_visit_done" ||
+                    selectedApplicant.status === "orientation_scheduled" ||
                     selectedApplicant.status === "video_interview_in_progress" ||
                     selectedApplicant.status === "video_interview_done" ||
                     selectedApplicant.status === "shortlisted" ||
@@ -2374,7 +2891,15 @@ export default function AdminApplicationsScreen() {
                     let phaseDesc = "Phase 2 Physical Verification cleared. Virtual advisory committee interaction in progress.";
                     let phaseBadge = "Phase 3 Active";
 
-                    if (
+                    if (selectedApplicant.status === "orientation_scheduled") {
+                      phaseTitle = "Pre-Phase 3: Online Orientation Session";
+                      phaseDesc = "Both Admin and Student join the Orientation link during the scheduled window. Automatically advances to Phase 3 once the end time completes.";
+                      phaseBadge = "Orientation Scheduled";
+                    } else if (selectedApplicant.status === "physical_verification_done" || selectedApplicant.status === "home_visit_done") {
+                      phaseTitle = "Phase 2 Cleared: Ready for Online Orientation";
+                      phaseDesc = "Schedule the Online Orientation meeting link and timing before moving to Phase 3 Panelist Assignment.";
+                      phaseBadge = "Ready for Orientation";
+                    } else if (
                       selectedApplicant.status === "video_interview_done" ||
                       selectedApplicant.status === "shortlisted" ||
                       selectedApplicant.status === "direct_interview_in_progress" ||
@@ -2446,79 +2971,223 @@ export default function AdminApplicationsScreen() {
                           </div>
                         )}
 
-                        {/* Phase 3 Auto-Generated Google Meet Link Card */}
+                        {/* Online Orientation Card */}
                         {(selectedApplicant.status === "physical_verification_done" ||
                           selectedApplicant.status === "home_visit_done" ||
-                          selectedApplicant.status === "video_interview_in_progress") && (
+                          selectedApplicant.status === "orientation_scheduled") && (
                           <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-3">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
                               <div className="flex items-center gap-2">
                                 <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
-                                  <VideoCameraIcon className="w-5 h-5 stroke-[2.2]" />
+                                  <CalendarDaysIcon className="w-5 h-5 stroke-[2.2]" />
                                 </div>
                                 <div>
                                   <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
-                                    Google Meet Video Interview Room
+                                    Online Orientation Meeting
                                   </span>
                                   <span className="text-[11px] text-black/65">
-                                    Auto-generated link available to both Admin & Applicant Student
+                                    {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_start_at && selectedApplicant.orientation_end_at
+                                      ? `${new Date(selectedApplicant.orientation_start_at).toLocaleString()} – ${new Date(selectedApplicant.orientation_end_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                      : "Schedule an orientation meeting link & time window before Phase 3 Panel Assignment."}
                                   </span>
                                 </div>
                               </div>
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-brand/15 text-black text-[11px] font-bold rounded-lg border border-brand/60">
-                                <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
-                                Meeting Ready
-                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() => openOrientationModal([selectedApplicant.id])}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                              >
+                                <CalendarDaysIcon className="w-4 h-4 stroke-[2.2]" />
+                                <span>{selectedApplicant.status === "orientation_scheduled" ? "Reschedule Orientation" : "Schedule Orientation"}</span>
+                              </button>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
-                              <div className="min-w-0 flex-1">
-                                <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
-                                  Meeting URL
-                                </span>
-                                <a
-                                  href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com"}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-xs font-mono font-bold text-black hover:text-black hover:underline truncate block"
-                                >
-                                  {selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com/mtr-vid-room"}
-                                </a>
+                            {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_meet_link && (
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
+                                    Orientation Meeting Link (Auto-advances to Phase 3 after end time)
+                                  </span>
+                                  <a
+                                    href={selectedApplicant.orientation_meet_link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-mono font-bold text-black hover:underline truncate block"
+                                  >
+                                    {selectedApplicant.orientation_meet_link}
+                                  </a>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(selectedApplicant.orientation_meet_link);
+                                      alert("Orientation link copied!");
+                                    }}
+                                    className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold cursor-pointer"
+                                  >
+                                    Copy Link
+                                  </button>
+                                  <a
+                                    href={selectedApplicant.orientation_meet_link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider cursor-pointer"
+                                  >
+                                    <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                                    <span>Join Orientation</span>
+                                  </a>
+                                </div>
                               </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const link = selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com";
-                                    navigator.clipboard.writeText(link);
-                                    alert("Google Meet link copied to clipboard!");
-                                  }}
-                                  className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
-                                >
-                                  Copy Link
-                                </button>
-                                <a
-                                  href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com"}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black hover:bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition hover:shadow-sm cursor-pointer"
-                                >
-                                  <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
-                                  <span>Join Interview</span>
-                                </a>
-                              </div>
-                            </div>
-                            <VideoInterviewSuggestion key={selectedApplicant.id} id={selectedApplicant.id}
-                              saved={selectedApplicant.video_volunteer_suggestion || ""}
-                              onSaved={suggestion => {
-                                const update = (app: any) => app?.id === selectedApplicant.id
-                                  ? { ...app, video_volunteer_suggestion: suggestion } : app;
-                                setSelectedApplicant(update);
-                                setApplications(previous => previous.map(update));
-                              }} />
+                            )}
                           </div>
                         )}
+
+                        {/* Phase 3 Interview Panelists & Google Meet Card */}
+                        {selectedApplicant.status === "video_interview_in_progress" && (() => {
+                          const hasPanelAssigned = Boolean(
+                            selectedApplicant.panel_subadmin_email &&
+                            selectedApplicant.panel_alumni_1_email &&
+                            selectedApplicant.panel_alumni_2_email
+                          );
+                          const isAssignedSubAdmin =
+                            Boolean(currentAdminEmail) &&
+                            String(selectedApplicant.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail;
+                          const panelists = [
+                            {
+                              roleLabel: "Sub-Admin Panelist",
+                              name: selectedApplicant.panel_subadmin_name,
+                              email: selectedApplicant.panel_subadmin_email,
+                              suggestion: selectedApplicant.panel_subadmin_suggestion,
+                            },
+                            {
+                              roleLabel: "Alumni Panelist 1",
+                              name: selectedApplicant.panel_alumni_1_name,
+                              email: selectedApplicant.panel_alumni_1_email,
+                              suggestion: selectedApplicant.panel_alumni_1_suggestion,
+                            },
+                            {
+                              roleLabel: "Alumni Panelist 2",
+                              name: selectedApplicant.panel_alumni_2_name,
+                              email: selectedApplicant.panel_alumni_2_email,
+                              suggestion: selectedApplicant.panel_alumni_2_suggestion,
+                            },
+                          ];
+
+                          return (
+                            <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-4">
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
+                                    <UserGroupIcon className="w-5 h-5 stroke-[2.2]" />
+                                  </div>
+                                  <div>
+                                    <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
+                                      Phase 3 Interview Panel (1 Sub-Admin + 2 Alumni)
+                                    </span>
+                                    <span className="text-[11px] text-black/65">
+                                      {hasPanelAssigned
+                                        ? "3 panelists assigned. Panelists receive the full application and Phase 1 & 2 reports in their portal."
+                                        : "Assign 1 Sub-Admin and 2 Alumni to conduct the Phase 3 Video Call Interview."}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={openAssignPanelistsModal}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-black hover:bg-black/90 text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                >
+                                  <UserPlusIcon className="w-4 h-4 stroke-[2.2]" />
+                                  <span>{hasPanelAssigned ? "Reassign Panelists" : "Assign Panelists"}</span>
+                                </button>
+                              </div>
+
+                              {hasPanelAssigned && (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                  {panelists.map((p, idx) => (
+                                    <div key={idx} className="p-3 rounded-md border border-black/15 bg-black/5 space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-black/65">{p.roleLabel}</span>
+                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.suggestion ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                                          {p.suggestion ? "Submitted" : "Pending"}
+                                        </span>
+                                      </div>
+                                      <p className="text-xs font-bold text-black truncate">{p.name}</p>
+                                      <p className="text-[11px] text-black/65 truncate">{p.email}</p>
+                                      {p.suggestion && (
+                                        <p className="mt-1.5 p-2 rounded bg-white border border-black/10 text-xs text-black italic">
+                                          &quot;{p.suggestion}&quot;
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
+                                    Google Meet Room URL (Shared with Panelists &amp; Student)
+                                  </span>
+                                  <a
+                                    href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com"}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-mono font-bold text-black hover:underline truncate block"
+                                  >
+                                    {selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "Generated automatically when panelists are assigned"}
+                                  </a>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {(selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const link = selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com";
+                                        navigator.clipboard.writeText(link);
+                                        alert("Google Meet link copied to clipboard!");
+                                      }}
+                                      className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                    >
+                                      Copy Link
+                                    </button>
+                                  )}
+                                  {isAssignedSubAdmin && (selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
+                                    <a
+                                      href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                    >
+                                      <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      <span>Join Interview</span>
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isAssignedSubAdmin && (
+                                <VideoInterviewSuggestion
+                                  key={`${selectedApplicant.id}-panel`}
+                                  id={selectedApplicant.id}
+                                  isPanelist={true}
+                                  label="Your Sub-Admin Panelist Suggestion (with Mic & Transcript)"
+                                  saved={selectedApplicant.panel_subadmin_suggestion || ""}
+                                  onSaved={(suggestion) => {
+                                    const update = (app: any) =>
+                                      app?.id === selectedApplicant.id
+                                        ? { ...app, panel_subadmin_suggestion: suggestion }
+                                        : app;
+                                    setSelectedApplicant(update);
+                                    setApplications((previous) => previous.map(update));
+                                  }}
+                                />
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {/* Decision Bar */}
                         <div className="pt-2 border-t border-brand/60 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -2830,6 +3499,7 @@ export default function AdminApplicationsScreen() {
                     </div>
                   );
                 })()}
+                </div>
 
 
                 {/* Single Scroll Sections Container */}
@@ -2896,7 +3566,7 @@ export default function AdminApplicationsScreen() {
                     // 0. REJECTED STATE: Reject means reject done. No reassign volunteer, no suggestions.
                     if (selectedApplicant.status === "rejected") {
                       return (
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-black/15">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-black/15 print:hidden">
                           <div className="text-xs text-black font-semibold flex items-center gap-2">
                             <XCircleIcon className="w-5 h-5 text-black shrink-0" />
                             <span>This application has been rejected by Admin. Notification email has been sent to the student.</span>
@@ -2923,7 +3593,7 @@ export default function AdminApplicationsScreen() {
                     );
 
                     return (
-                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-black/15">
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-black/15 print:hidden">
                         <div className="text-xs text-black/65">
                           {!isVolunteerAssigned && !hasVolunteerFeedback && (
                             <span className="font-semibold text-black">
@@ -3083,6 +3753,7 @@ export default function AdminApplicationsScreen() {
                             if (
                               selectedApplicant.status === "physical_verification_done" ||
                               selectedApplicant.status === "home_visit_done" ||
+                              selectedApplicant.status === "orientation_scheduled" ||
                               selectedApplicant.status === "video_interview_in_progress" ||
                               selectedApplicant.status === "video_interview_done" ||
                               selectedApplicant.status === "shortlisted" ||
@@ -3292,7 +3963,32 @@ export default function AdminApplicationsScreen() {
                 </div>
 
                 {/* Status Filter */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {applications.some((a) => a.status === "physical_verification_done" || a.status === "home_visit_done") && (
+                    <button
+                      type="button"
+                      onClick={() => openOrientationModal()}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-md text-xs font-bold bg-black text-white hover:bg-black/90 transition cursor-pointer"
+                    >
+                      <CalendarDaysIcon className="w-4 h-4" />
+                      <span>
+                        Schedule Orientation ({applications.filter((a) => a.status === "physical_verification_done" || a.status === "home_visit_done").length} Ready)
+                      </span>
+                    </button>
+                  )}
+                  {currentAdminEmail && applications.some((a) => String(a.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail) && (
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMyPanelTasks((v) => !v)}
+                      className={`px-3 py-2.5 rounded-md text-xs font-bold border transition cursor-pointer ${
+                        onlyMyPanelTasks
+                          ? "bg-black text-white border-black"
+                          : "bg-brand/15 text-black border-brand/60 hover:bg-brand/25"
+                      }`}
+                    >
+                      My Panelist Interviews ({applications.filter((a) => String(a.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail).length})
+                    </button>
+                  )}
 
                   {/* District Filter */}
                   {districtList.length > 0 && (
@@ -3528,6 +4224,14 @@ export default function AdminApplicationsScreen() {
                                   title="View full application"
                                 >
                                   <EyeIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrintApplicantRow(app)}
+                                  className="p-1.5 text-black hover:text-black hover:bg-brand/15 rounded-lg transition cursor-pointer"
+                                  title="Print application document"
+                                >
+                                  <PrinterIcon className="w-4 h-4" />
                                 </button>
                               </div>
                             </td>
@@ -4005,6 +4709,158 @@ export default function AdminApplicationsScreen() {
         </div>
       )}
 
+      {/* ================= CLOSE APPLICATION & FINAL ADMISSION MODAL ================= */}
+      {isCloseAdmitModalOpen && selectedApplicant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-150">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="close-admit-heading"
+            onSubmit={handleCloseAndAdmitSubmit}
+            className="bg-white rounded-xl shadow-sm border border-black/15 w-full max-w-xl overflow-hidden animate-in zoom-in-95 duration-200"
+          >
+            <div className="p-5 border-b border-black/15 flex items-center justify-between bg-brand/15">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-black text-white flex items-center justify-center">
+                  <CheckBadgeIcon className="w-6 h-6 stroke-[2]" />
+                </div>
+                <div>
+                  <h3 id="close-admit-heading" className="font-heading font-bold text-base text-black tracking-wide uppercase">
+                    Close Application &amp; Confirm Admission
+                  </h3>
+                  <p className="text-xs text-black/75 font-semibold">
+                    {selectedApplicant.full_name} ({selectedApplicant.application_number || "Applicant"})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isClosingApplication}
+                onClick={() => setIsCloseAdmitModalOpen(false)}
+                className="p-2 text-black/65 hover:text-black hover:bg-black/5 rounded-md transition cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+              <div className="rounded-lg border border-brand/50 bg-brand/10 p-3 text-xs text-black">
+                Closing this application records the student&apos;s final college allotment, uploads the admission document to AWS S3, and unlocks their access to the <strong>Student &amp; Alumni Platform</strong>.
+              </div>
+
+              {admitError && (
+                <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">
+                  {admitError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  College Name *
+                  <input
+                    type="text"
+                    required
+                    value={admitForm.collegeName}
+                    onChange={(e) => setAdmitForm((p) => ({ ...p, collegeName: e.target.value }))}
+                    placeholder="e.g. Sri Venkateswara College of Engineering"
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm font-normal text-black"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  Department / Branch *
+                  <input
+                    type="text"
+                    required
+                    value={admitForm.department}
+                    onChange={(e) => setAdmitForm((p) => ({ ...p, department: e.target.value }))}
+                    placeholder="e.g. B.E. Computer Science & Engineering"
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm font-normal text-black"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  College Location *
+                  <input
+                    type="text"
+                    required
+                    value={admitForm.collegeLocation}
+                    onChange={(e) => setAdmitForm((p) => ({ ...p, collegeLocation: e.target.value }))}
+                    placeholder="e.g. Sriperumbudur, Chennai"
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm font-normal text-black"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  Current Year / Batch
+                  <input
+                    type="text"
+                    value={admitForm.currentYear}
+                    onChange={(e) => setAdmitForm((p) => ({ ...p, currentYear: e.target.value }))}
+                    placeholder="e.g. 1st Year"
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm font-normal text-black"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                Admission / Allotment Document (PDF or Image, stored in AWS S3) *
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  onChange={handleAdmissionDocUpload}
+                  className="mt-1.5 block w-full text-xs text-black file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-black file:text-white hover:file:bg-black/85 cursor-pointer"
+                />
+                {admitForm.admissionDocumentName && (
+                  <span className="mt-1.5 inline-block text-xs font-semibold text-green-700">
+                    Selected: {admitForm.admissionDocumentName}
+                  </span>
+                )}
+              </label>
+
+              <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                Closing Remarks (Optional)
+                <textarea
+                  rows={2}
+                  value={admitForm.closingRemarks}
+                  onChange={(e) => setAdmitForm((p) => ({ ...p, closingRemarks: e.target.value }))}
+                  placeholder="Any final interview or scholarship notes..."
+                  className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm font-normal text-black"
+                />
+              </label>
+            </div>
+
+            <div className="p-5 border-t border-black/15 bg-black/5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isClosingApplication}
+                onClick={() => setIsCloseAdmitModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-black hover:bg-black/10 rounded-md transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isClosingApplication}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black/90 disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition cursor-pointer"
+              >
+                {isClosingApplication ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Uploading &amp; Closing...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircleIcon className="w-4 h-4 text-white stroke-[2.5]" />
+                    <span>Close Application &amp; Confirm Admission</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* ================= REJECT APPLICATION CONFIRMATION MODAL ================= */}
       {isRejectModalOpen && selectedApplicant && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-150">
@@ -4079,6 +4935,267 @@ export default function AdminApplicationsScreen() {
           </div>
         </div>
       )}
+
+      {/* ================= SCHEDULE ONLINE ORIENTATION MODAL ================= */}
+      {isOrientationModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-150">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="orientation-modal-heading"
+            onSubmit={handleScheduleOrientation}
+            className="bg-white rounded-xl shadow-sm border border-black/15 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200"
+          >
+            <div className="p-5 border-b border-black/15 flex items-center justify-between bg-brand/15">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-black text-white flex items-center justify-center">
+                  <CalendarDaysIcon className="w-6 h-6 stroke-[2]" />
+                </div>
+                <div>
+                  <h3 id="orientation-modal-heading" className="font-heading font-bold text-base text-black tracking-wide uppercase">
+                    Schedule Online Orientation
+                  </h3>
+                  <p className="text-xs text-black/75 font-semibold">
+                    {orientationForm.applicationIds.length} applicant(s) selected • Auto-advances to Phase 3 after end time
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSchedulingOrientation}
+                onClick={() => setIsOrientationModalOpen(false)}
+                className="p-2 text-black/65 hover:text-black hover:bg-black/5 rounded-md transition cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {orientationError && (
+                <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">
+                  {orientationError}
+                </div>
+              )}
+
+              <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                Orientation Date *
+                <input
+                  type="date"
+                  required
+                  value={orientationForm.date}
+                  onChange={(e) => setOrientationForm((p) => ({ ...p, date: e.target.value }))}
+                  className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  Start Time *
+                  <input
+                    type="time"
+                    required
+                    value={orientationForm.startTime}
+                    onChange={(e) => setOrientationForm((p) => ({ ...p, startTime: e.target.value }))}
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
+                  />
+                </label>
+                <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                  End Time (Auto-Advance) *
+                  <input
+                    type="time"
+                    required
+                    value={orientationForm.endTime}
+                    onChange={(e) => setOrientationForm((p) => ({ ...p, endTime: e.target.value }))}
+                    className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                Meeting Link (Optional — auto-generates Google Meet if blank)
+                <input
+                  type="url"
+                  value={orientationForm.meetLink}
+                  onChange={(e) => setOrientationForm((p) => ({ ...p, meetLink: e.target.value }))}
+                  placeholder="https://meet.google.com/..."
+                  className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
+                />
+              </label>
+            </div>
+
+            <div className="p-5 border-t border-black/15 bg-black/5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSchedulingOrientation}
+                onClick={() => setIsOrientationModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-black hover:bg-black/10 rounded-md transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSchedulingOrientation}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition cursor-pointer"
+              >
+                {isSchedulingOrientation ? "Scheduling..." : "Confirm Orientation"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= ASSIGN PHASE 3 PANELISTS MODAL ================= */}
+      {isAssignPanelModalOpen && selectedApplicant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in duration-150">
+          <div className="bg-white rounded-xl shadow-sm border border-black/15 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="p-5 border-b border-black/15 flex items-center justify-between bg-brand/15">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-black text-white flex items-center justify-center">
+                  <UserGroupIcon className="w-6 h-6 stroke-[2]" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-base text-black tracking-wide uppercase">
+                    Assign Phase 3 Panelists
+                  </h3>
+                  <p className="text-xs text-black/75 font-semibold">
+                    Select 1 Sub-Admin and 2 Alumni for {selectedApplicant.full_name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isAssigningPanelists}
+                onClick={() => setIsAssignPanelModalOpen(false)}
+                className="p-2 text-black/65 hover:text-black hover:bg-black/5 rounded-md transition cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              {panelAssignError && (
+                <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">
+                  {panelAssignError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
+                  1. Select Sub-Admin (Excludes Super Admins) *
+                </label>
+                <select
+                  value={selectedSubAdminEmail}
+                  onChange={(e) => setSelectedSubAdminEmail(e.target.value)}
+                  className="w-full rounded-lg border border-black/20 bg-white px-3 py-2.5 text-xs font-semibold text-black"
+                >
+                  <option value="">-- Choose 1 Sub-Admin --</option>
+                  {panelSubAdmins.map((adm) => (
+                    <option key={adm.id || adm.email} value={adm.email}>
+                      {adm.name} ({adm.email})
+                    </option>
+                  ))}
+                </select>
+                {panelSubAdmins.length === 0 && (
+                  <p className="mt-1 text-[11px] text-amber-700 font-medium">
+                    No Sub-Admins found. Add an Admin (non-Super Admin) in Admin Settings.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
+                  2. Filter Alumni by Event (Optional)
+                </label>
+                <select
+                  value={panelEventId}
+                  onChange={(e) => {
+                    setPanelEventId(e.target.value);
+                    setSelectedPanelAlumni([]);
+                  }}
+                  className="w-full rounded-lg border border-black/20 bg-white px-3 py-2.5 text-xs font-semibold text-black"
+                >
+                  <option value="">-- All Registered Alumni Volunteers --</option>
+                  {eventsList
+                    .filter((ev) => ev.volunteer_audience !== "student")
+                    .map((ev) => (
+                      <option key={ev.id} value={ev.id}>
+                        {ev.title} ({ev.volunteer_audience === "alumni" ? "Only Alumni" : "All"})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-black">
+                    3. Select 2 Alumni Panelists ({selectedPanelAlumni.length}/2 selected) *
+                  </span>
+                </div>
+                {panelAlumniCandidates.length === 0 ? (
+                  <p className="text-xs text-black/65 p-4 border border-black/15 rounded-lg text-center">
+                    No alumni volunteers found for this selection.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                    {panelAlumniCandidates.map((vol) => {
+                      const clean = String(vol.email || "").trim().toLowerCase();
+                      const isSelected = selectedPanelAlumni.includes(clean);
+                      return (
+                        <button
+                          key={vol.id || clean}
+                          type="button"
+                          onClick={() => togglePanelAlumni(clean)}
+                          className={`text-left p-3 rounded-lg border transition cursor-pointer ${
+                            isSelected
+                              ? "border-black bg-brand/20"
+                              : "border-black/15 bg-white hover:bg-black/5"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-black truncate">{vol.name || clean}</span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${isSelected ? "bg-black text-white" : "bg-black/10 text-black"}`}>
+                              {isSelected ? "Selected" : "Select"}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-black/65 truncate mt-0.5">{vol.email}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-5 border-t border-black/15 bg-black/5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isAssigningPanelists}
+                onClick={() => setIsAssignPanelModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-black hover:bg-black/10 rounded-md transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isAssigningPanelists || !selectedSubAdminEmail || selectedPanelAlumni.length !== 2}
+                onClick={handleAssignPanelists}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition cursor-pointer"
+              >
+                {isAssigningPanelists ? "Assigning..." : "Confirm 3-Member Panel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <RequestDistrictVolunteerModal
+        isOpen={isRequestDistrictModalOpen}
+        onClose={() => setIsRequestDistrictModalOpen(false)}
+        defaultDistrict={selectedApplicant?.district || ""}
+        applicantId={selectedApplicant?.id}
+        applicantName={selectedApplicant?.full_name}
+        applicantVillage={selectedApplicant?.village_town || selectedApplicant?.villageTown || ""}
+      />
 
       {previewImage && <UploadPreview key={previewImage.url} {...previewImage} onClose={() => setPreviewImage(null)} />}
     </div>
