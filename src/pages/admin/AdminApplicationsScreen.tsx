@@ -381,6 +381,7 @@ export default function AdminApplicationsScreen() {
   const [selectedPanelAlumni, setSelectedPanelAlumni] = useState<string[]>([]);
   const [isOrientationModalOpen, setIsOrientationModalOpen] = useState(false);
   const [isSchedulingOrientation, setIsSchedulingOrientation] = useState(false);
+  const [isGeneratingOrientationLink, setIsGeneratingOrientationLink] = useState(false);
   const [orientationError, setOrientationError] = useState("");
   const [orientationForm, setOrientationForm] = useState({
     applicationIds: [] as string[],
@@ -1186,6 +1187,26 @@ export default function AdminApplicationsScreen() {
     }
   };
 
+  const generateOrientationLinkNow = async (dateVal: string, startVal: string, endVal: string) => {
+    setIsGeneratingOrientationLink(true);
+    try {
+      const startAt = new Date(`${dateVal}T${startVal}:00`);
+      const endAt = new Date(`${dateVal}T${endVal}:00`);
+      const res = await adminApi.generateOrientationMeetLink({
+        startAt: Number.isNaN(startAt.getTime()) ? undefined : startAt.toISOString(),
+        endAt: Number.isNaN(endAt.getTime()) ? undefined : endAt.toISOString(),
+      });
+      if (res.success && (res as any).meetLink) {
+        setOrientationForm((p) => ({ ...p, meetLink: (res as any).meetLink }));
+      } else if (res.success && res.data?.meetLink) {
+        setOrientationForm((p) => ({ ...p, meetLink: res.data.meetLink }));
+      }
+    } catch {}
+    finally {
+      setIsGeneratingOrientationLink(false);
+    }
+  };
+
   const openOrientationModal = (targetIds?: string[]) => {
     const ids =
       targetIds && targetIds.length > 0
@@ -1194,15 +1215,19 @@ export default function AdminApplicationsScreen() {
             .filter((a) => a.status === "physical_verification_done" || a.status === "home_visit_done")
             .map((a) => a.id);
     const today = new Date().toISOString().split("T")[0];
+    const existingLink = selectedApplicant?.orientation_meet_link || "";
     setOrientationError("");
     setOrientationForm({
       applicationIds: ids,
       date: today,
       startTime: "15:00",
       endTime: "16:00",
-      meetLink: selectedApplicant?.orientation_meet_link || "",
+      meetLink: existingLink,
     });
     setIsOrientationModalOpen(true);
+    if (!existingLink) {
+      void generateOrientationLinkNow(today, "15:00", "16:00");
+    }
   };
 
   const handleScheduleOrientation = async (e: React.FormEvent) => {
@@ -3195,27 +3220,46 @@ export default function AdminApplicationsScreen() {
                             Admin decision for {phaseTitle}:
                           </span>
                           <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
-                            {currentAction && (
-                              <button
-                                type="button"
-                                disabled={isAdvancingPhase}
-                                onClick={handleMoveNextPhase}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
-                              >
-                                {isAdvancingPhase ? (
-                                  <>
-                                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                    <span>Advancing...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <currentAction.icon className="w-4 h-4 text-white stroke-[2.5]" />
-                                    <span>{currentAction.buttonText}</span>
-                                    <ArrowRightIcon className="w-3.5 h-3.5" />
-                                  </>
-                                )}
-                              </button>
-                            )}
+                            {(() => {
+                              const submittedPanelCount = [
+                                selectedApplicant.panel_subadmin_suggestion,
+                                selectedApplicant.panel_alumni_1_suggestion,
+                                selectedApplicant.panel_alumni_2_suggestion,
+                              ].filter((s) => Boolean(String(s || "").trim())).length;
+                              const isWaitingForPanelists =
+                                selectedApplicant.status === "video_interview_in_progress" && submittedPanelCount < 3;
+
+                              if (isWaitingForPanelists) {
+                                return (
+                                  <span className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-bold">
+                                    <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+                                    <span>Waiting for all 3 panelist suggestions ({submittedPanelCount}/3 submitted)</span>
+                                  </span>
+                                );
+                              }
+
+                              return currentAction ? (
+                                <button
+                                  type="button"
+                                  disabled={isAdvancingPhase}
+                                  onClick={handleMoveNextPhase}
+                                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
+                                >
+                                  {isAdvancingPhase ? (
+                                    <>
+                                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                      <span>Advancing...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <currentAction.icon className="w-4 h-4 text-white stroke-[2.5]" />
+                                      <span>{currentAction.buttonText}</span>
+                                      <ArrowRightIcon className="w-3.5 h-3.5" />
+                                    </>
+                                  )}
+                                </button>
+                              ) : null;
+                            })()}
 
                             <button
                               type="button"
@@ -3760,9 +3804,22 @@ export default function AdminApplicationsScreen() {
                               selectedApplicant.status === "direct_interview_in_progress" ||
                               selectedApplicant.status === "direct_interview_done"
                             ) {
+                              const submittedPanelCount = [
+                                selectedApplicant.panel_subadmin_suggestion,
+                                selectedApplicant.panel_alumni_1_suggestion,
+                                selectedApplicant.panel_alumni_2_suggestion,
+                              ].filter((s) => Boolean(String(s || "").trim())).length;
+                              const isWaitingForPanelists =
+                                selectedApplicant.status === "video_interview_in_progress" && submittedPanelCount < 3;
+
                               return (
                                 <>
-                                  {currentAction && (
+                                  {isWaitingForPanelists ? (
+                                    <span className="inline-flex items-center gap-1.5 px-4 py-3 bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-bold">
+                                      <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+                                      <span>Waiting for all 3 panelist suggestions ({submittedPanelCount}/3 submitted)</span>
+                                    </span>
+                                  ) : currentAction && (
                                     <button
                                       type="button"
                                       disabled={isAdvancingPhase}
@@ -5011,16 +5068,28 @@ export default function AdminApplicationsScreen() {
                 </label>
               </div>
 
-              <label className="block text-xs font-bold uppercase tracking-wider text-black">
-                Meeting Link (Optional — auto-generates Google Meet if blank)
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-black">
+                    Google Meet Link (Auto-Generated via Google API)
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isGeneratingOrientationLink}
+                    onClick={() => void generateOrientationLinkNow(orientationForm.date, orientationForm.startTime, orientationForm.endTime)}
+                    className="text-[11px] font-bold text-black underline hover:no-underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {isGeneratingOrientationLink ? "Generating..." : "Regenerate Link"}
+                  </button>
+                </div>
                 <input
                   type="url"
                   value={orientationForm.meetLink}
                   onChange={(e) => setOrientationForm((p) => ({ ...p, meetLink: e.target.value }))}
-                  placeholder="https://meet.google.com/..."
-                  className="mt-1.5 block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
+                  placeholder={isGeneratingOrientationLink ? "Generating Google Meet link..." : "https://meet.google.com/..."}
+                  className="block w-full rounded-lg border border-black/20 px-3 py-2 text-sm text-black"
                 />
-              </label>
+              </div>
             </div>
 
             <div className="p-5 border-t border-black/15 bg-black/5 flex items-center justify-end gap-2">

@@ -9,6 +9,11 @@ export function postMediaUrl(value = ""): string {
   return key ? `${API_BASE_URL}/admin/media/${key}` : value;
 }
 
+export function eventBannerUrl(value = ""): string {
+  const key = value.match(/(?:^\/?|\/admin\/media\/|\.amazonaws\.com\/)(events\/[^?#]+)(?:[?#].*)?$/i)?.[1];
+  return key ? `${API_BASE_URL}/admin/media/${key}` : value;
+}
+
 export function applicationDocumentUrl(value: string): string {
   const key = value.match(/(?:^\/?|\/admin\/media\/|\.amazonaws\.com\/)(applications\/[^?#]+)(?:[?#].*)?$/i)?.[1];
   return key ? API_BASE_URL + "/admin/media/" + key : value;
@@ -421,6 +426,9 @@ export const adminApi = {
 
   savePanelistSuggestion: (id: string, suggestion: string) =>
     callApi(() => apiClient.patch(`/admin/applications/${encodeURIComponent(id)}/panel-suggestion`, { suggestion })),
+
+  generateOrientationMeetLink: (payload?: { startAt?: string; endAt?: string }) =>
+    callApi(() => apiClient.post("/admin/applications/orientation-meet-link", payload || {})),
 
   scheduleOrientation: (payload: {
     applicationIds: string[];
