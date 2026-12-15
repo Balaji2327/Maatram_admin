@@ -109,7 +109,7 @@ export default function AdminDashboardScreen() {
           {/* Header Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              
+
               <h1 className="font-heading font-bold text-2xl sm:text-3xl text-black tracking-tight mt-1">
                 Foundation overview
               </h1>
@@ -481,11 +481,11 @@ export default function AdminDashboardScreen() {
                               </span>
                               <span>•</span>
                               <span className="truncate">{app.district || "Tamil Nadu"}</span>
-                              {app.twelfth_cutoff && (
+                              {app.Twelfth_cutoff && (
                                 <>
                                   <span>•</span>
                                   <span className="font-mono font-semibold text-black">
-                                    Cutoff: {app.twelfth_cutoff}
+                                    Cutoff: {app.Twelfth_cutoff}
                                   </span>
                                 </>
                               )}

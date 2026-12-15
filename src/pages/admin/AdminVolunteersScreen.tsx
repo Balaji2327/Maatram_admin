@@ -345,8 +345,8 @@ export default function AdminVolunteersScreen() {
         "Email ID": a.email || "",
         "District": a.district || "",
         "Address": a.address || "",
-        "12th Cutoff": a.twelfth_cutoff || "",
-        "12th Group / Stream": a.twelfth_group || a.twelfth_stream || "",
+        "12th Cutoff": a.Twelfth_cutoff || "",
+        "12th Group / Stream": a.Twelfth_group || a.Twelfth_stream || "",
         "Family Annual Income": a.family_annual_income || a.annual_income || "",
         "Father Name & Work": `${a.father_name || "—"} (${a.father_occupation || "—"})`,
         "Mother Name & Work": `${a.mother_name || "—"} (${a.mother_occupation || "—"})`,
@@ -568,20 +568,18 @@ export default function AdminVolunteersScreen() {
             <button
               type="button"
               onClick={() => setActiveSubTab("directory")}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-md font-heading font-bold text-xs sm:text-sm transition cursor-pointer ${
-                activeSubTab === "directory"
-                  ? "bg-brand text-black border border-brand font-bold"
-                  : "bg-white text-black hover:text-black hover:bg-black/5 border border-black/15"
-              }`}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-md font-heading font-bold text-xs sm:text-sm transition cursor-pointer ${activeSubTab === "directory"
+                ? "bg-brand text-black border border-brand font-bold"
+                : "bg-white text-black hover:text-black hover:bg-black/5 border border-black/15"
+                }`}
             >
               <UserGroupIcon className="w-4 h-4 stroke-[2.2]" />
               <span>Registered Volunteers Directory</span>
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] ${
-                  activeSubTab === "directory"
-                    ? "bg-brand/15 text-black font-bold"
-                    : "bg-black/5 text-black"
-                }`}
+                className={`px-2 py-0.5 rounded-md text-[10px] ${activeSubTab === "directory"
+                  ? "bg-brand/15 text-black font-bold"
+                  : "bg-black/5 text-black"
+                  }`}
               >
                 {volunteers.length}
               </span>
@@ -590,20 +588,18 @@ export default function AdminVolunteersScreen() {
             <button
               type="button"
               onClick={() => setActiveSubTab("verification")}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-md font-heading font-bold text-xs sm:text-sm transition cursor-pointer ${
-                activeSubTab === "verification"
-                  ? "bg-brand text-black border border-brand font-bold"
-                  : "bg-white text-black hover:text-black hover:bg-black/5 border border-black/15"
-              }`}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-md font-heading font-bold text-xs sm:text-sm transition cursor-pointer ${activeSubTab === "verification"
+                ? "bg-brand text-black border border-brand font-bold"
+                : "bg-white text-black hover:text-black hover:bg-black/5 border border-black/15"
+                }`}
             >
               <DocumentTextIcon className="w-4 h-4 stroke-[2.2]" />
               <span>Volunteer Verification Applications</span>
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] ${
-                  activeSubTab === "verification"
-                    ? "bg-brand/15 text-black font-bold"
-                    : "bg-black/5 text-black"
-                }`}
+                className={`px-2 py-0.5 rounded-md text-[10px] ${activeSubTab === "verification"
+                  ? "bg-brand/15 text-black font-bold"
+                  : "bg-black/5 text-black"
+                  }`}
               >
                 {candidateApplications.length}
               </span>
@@ -876,9 +872,9 @@ export default function AdminVolunteersScreen() {
                             {app.district || "—"}
                           </td>
                           <td className="py-3.5 px-4 font-mono font-bold text-black">
-                            {app.twelfth_cutoff ? (
+                            {app.Twelfth_cutoff ? (
                               <span className="px-2 py-0.5 bg-brand/15 border border-brand/60 rounded">
-                                {app.twelfth_cutoff}
+                                {app.Twelfth_cutoff}
                               </span>
                             ) : (
                               "—"
@@ -1098,11 +1094,10 @@ export default function AdminVolunteersScreen() {
                       key={application.id}
                       type="button"
                       onClick={() => setSelectedApplicationId(String(application.id))}
-                      className={`w-full rounded-md border p-3 text-left transition ${
-                        isSelected
-                          ? "border-brand bg-brand/15 ring-2 ring-brand"
-                          : "border-black/15 bg-white hover:border-brand/60 hover:bg-brand/15"
-                      }`}
+                      className={`w-full rounded-md border p-3 text-left transition ${isSelected
+                        ? "border-brand bg-brand/15 ring-2 ring-brand"
+                        : "border-black/15 bg-white hover:border-brand/60 hover:bg-brand/15"
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div>
@@ -1114,7 +1109,7 @@ export default function AdminVolunteersScreen() {
                           </p>
                         </div>
                         <span className="text-[11px] font-bold text-black">
-                          {application.preferred_degree || application.twelfth_stream || "Applicant"}
+                          {application.preferred_degree || application.Twelfth_stream || "Applicant"}
                         </span>
                       </div>
                     </button>
@@ -1255,7 +1250,7 @@ export default function AdminVolunteersScreen() {
                 type="button"
                 onClick={() => setSelectedVolunteer(null)}
                 className="px-5 py-2.5 rounded-md text-xs font-heading font-bold text-black bg-black/5 hover:bg-black/10 transition cursor-pointer"
-               >
+              >
                 Close
               </button>
             </div>

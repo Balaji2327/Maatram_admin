@@ -768,8 +768,8 @@ export default function AdminApplicationsScreen() {
     // Sorting
     result.sort((a, b) => {
       if (sortBy === "cutoff") {
-        const cutoffA = parseFloat(a.twelfth_cutoff) || 0;
-        const cutoffB = parseFloat(b.twelfth_cutoff) || 0;
+        const cutoffA = parseFloat(a.Twelfth_cutoff) || 0;
+        const cutoffB = parseFloat(b.Twelfth_cutoff) || 0;
         return cutoffB - cutoffA;
       }
       if (sortBy === "name") {
@@ -1548,8 +1548,8 @@ export default function AdminApplicationsScreen() {
         : "";
 
       // Format subjects if any
-      const twelfthSubjectsSummary = Array.isArray(a.twelfth_subjects) && a.twelfth_subjects.length > 0
-        ? a.twelfth_subjects.map((sub: any) => `${sub.name || ""}: ${sub.marks || 0}`).join("; ")
+      const TwelfthSubjectsSummary = Array.isArray(a.Twelfth_subjects) && a.Twelfth_subjects.length > 0
+        ? a.Twelfth_subjects.map((sub: any) => `${sub.name || ""}: ${sub.marks || 0}`).join("; ")
         : "";
 
       return {
@@ -1612,15 +1612,15 @@ export default function AdminApplicationsScreen() {
         "11th Board": a.eleventh_board || a.eleventhBoard || "",
         "11th Pass Year": a.eleventh_pass_year || a.eleventhYear || "",
         "11th Percentage": a.eleventh_percentage || a.eleventhPercentage || "",
-        "12th School": a.twelfth_school_name || a.twelfthSchool || "",
-        "12th Board": a.twelfth_board || a.twelfthBoard || "",
-        "12th Group / Stream": a.twelfth_group || a.twelfth_stream || a.twelfthStream || "",
-        "12th Pass Year": a.twelfth_pass_year || a.twelfthYear || "",
-        "12th Cutoff": a.twelfth_cutoff || a.twelfthCutoff || "",
-        "12th Total Marks": a.twelfth_total_marks || a.twelfthTotalMarks || "",
-        "12th Max Marks": a.twelfth_max_marks || a.twelfthMaxMarks || "",
-        "12th Percentage": a.twelfth_percentage || a.twelfthPercentage || "",
-        "12th Subject Marks": twelfthSubjectsSummary,
+        "12th School": a.Twelfth_school_name || a.TwelfthSchool || "",
+        "12th Board": a.Twelfth_board || a.TwelfthBoard || "",
+        "12th Group / Stream": a.Twelfth_group || a.Twelfth_stream || a.TwelfthStream || "",
+        "12th Pass Year": a.Twelfth_pass_year || a.TwelfthYear || "",
+        "12th Cutoff": a.Twelfth_cutoff || a.TwelfthCutoff || "",
+        "12th Total Marks": a.Twelfth_total_marks || a.TwelfthTotalMarks || "",
+        "12th Max Marks": a.Twelfth_max_marks || a.TwelfthMaxMarks || "",
+        "12th Percentage": a.Twelfth_percentage || a.TwelfthPercentage || "",
+        "12th Subject Marks": TwelfthSubjectsSummary,
         "First Generation Graduate": a.first_graduate ? "Yes" : "No",
         "Preferred Degree": a.preferred_degree || "",
         "Preferred Course (1st)": a.preferred_branch || (Array.isArray(a.preferred_courses) ? a.preferred_courses[0] : ""),
@@ -2191,7 +2191,7 @@ export default function AdminApplicationsScreen() {
                     </div>
                     <div>
                       <span className="block text-[10px] font-bold uppercase text-black/60">12th Cutoff / District</span>
-                      <span className="font-bold text-black">{selectedApplicant.twelfth_cutoff || "—"} • {selectedApplicant.district || "—"}</span>
+                      <span className="font-bold text-black">{selectedApplicant.Twelfth_cutoff || "—"} • {selectedApplicant.district || "—"}</span>
                     </div>
                   </div>
 
@@ -2343,8 +2343,8 @@ export default function AdminApplicationsScreen() {
                                   <div>
                                     <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Admission Document</span>
                                     <span className="block font-semibold text-black truncate max-w-[180px]" title={selectedApplicant.admission_document_name || selectedApplicant.admission_document_key || "Admission Document"}>
-                                    {selectedApplicant.admission_document_name || selectedApplicant.admission_document_key?.split("/").pop() || selectedApplicant.admission_document_url?.split("/").pop() || "Admission Document"}
-                                  </span>
+                                      {selectedApplicant.admission_document_name || selectedApplicant.admission_document_key?.split("/").pop() || selectedApplicant.admission_document_url?.split("/").pop() || "Admission Document"}
+                                    </span>
                                   </div>
                                   <button
                                     type="button"
@@ -2506,8 +2506,8 @@ export default function AdminApplicationsScreen() {
                                 </div>
 
                                 <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${hasPhysicalSuggestion
-                                    ? "bg-brand/15 text-black border-brand/60"
-                                    : "bg-brand/15 text-black border-brand/60"
+                                  ? "bg-brand/15 text-black border-brand/60"
+                                  : "bg-brand/15 text-black border-brand/60"
                                   }`}>
                                   {hasPhysicalSuggestion ? <> <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Physical Findings Submitted</> : "Waiting for Volunteer Suggestion"}
                                 </span>
@@ -4048,8 +4048,8 @@ export default function AdminApplicationsScreen() {
                       type="button"
                       onClick={() => setOnlyMyPanelTasks((v) => !v)}
                       className={`px-3 py-2.5 rounded-md text-xs font-bold border transition cursor-pointer ${onlyMyPanelTasks
-                          ? "bg-black text-white border-black"
-                          : "bg-brand/15 text-black border-brand/60 hover:bg-brand/25"
+                        ? "bg-black text-white border-black"
+                        : "bg-brand/15 text-black border-brand/60 hover:bg-brand/25"
                         }`}
                     >
                       My Panelist Interviews ({applications.filter((a) => String(a.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail).length})
@@ -4165,15 +4165,15 @@ export default function AdminApplicationsScreen() {
 
                             {/* 12th Cutoff */}
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              {app.twelfth_cutoff ? (
+                              {app.Twelfth_cutoff ? (
                                 <div className="inline-block px-2 py-0.5 bg-brand/15 border border-brand/60 rounded-md font-mono font-bold text-black text-xs">
-                                  {app.twelfth_cutoff}
+                                  {app.Twelfth_cutoff}
                                 </div>
                               ) : (
                                 <span className="text-black/65">—</span>
                               )}
                               <p className="text-[10px] text-black/65 truncate max-w-[120px]">
-                                {app.twelfth_group || ""}
+                                {app.Twelfth_group || ""}
                               </p>
                             </td>
 
@@ -4475,7 +4475,7 @@ export default function AdminApplicationsScreen() {
                 </div>
                 <div className="flex items-center gap-2.5 text-xs flex-wrap">
                   <span className="px-2.5 py-1 bg-white border border-black/15 rounded-lg font-bold text-black">
-                    Cutoff: <span className="text-black font-bold">{selectedApplicant.twelfth_cutoff || "N/A"}</span>
+                    Cutoff: <span className="text-black font-bold">{selectedApplicant.Twelfth_cutoff || "N/A"}</span>
                   </span>
                   <span className="px-2.5 py-1 bg-white border border-black/15 rounded-lg font-medium text-black">
                     Target: <span className="font-bold">{selectedApplicant.preferred_degree || "Engineering"}</span>
@@ -4599,16 +4599,16 @@ export default function AdminApplicationsScreen() {
                           key={vol.id}
                           onClick={() => setSelectedVolunteerId(String(vol.id))}
                           className={`p-3.5 rounded-lg border-2 transition cursor-pointer flex flex-col justify-between gap-3 ${isSelected
-                              ? "bg-brand/15 border-brand ring-2 ring-brand/30"
-                              : "bg-white border-black/15 hover:border-black/15 hover:bg-black/5"
+                            ? "bg-brand/15 border-brand ring-2 ring-brand/30"
+                            : "bg-white border-black/15 hover:border-black/15 hover:bg-black/5"
                             }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <div
                                 className={`w-9 h-9 rounded-md flex items-center justify-center font-heading font-bold text-xs ${isAlumni
-                                    ? "bg-brand/15 text-black border border-brand/60"
-                                    : "bg-brand/15 text-black border border-brand/60"
+                                  ? "bg-brand/15 text-black border border-brand/60"
+                                  : "bg-brand/15 text-black border border-brand/60"
                                   }`}
                               >
                                 {vol.name?.substring(0, 2).toUpperCase()}
@@ -4620,8 +4620,8 @@ export default function AdminApplicationsScreen() {
                                   </span>
                                   <span
                                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${isAlumni
-                                        ? "bg-brand/15 text-black border border-brand/60"
-                                        : "bg-brand/15 text-black border border-brand/60"
+                                      ? "bg-brand/15 text-black border border-brand/60"
+                                      : "bg-brand/15 text-black border border-brand/60"
                                       }`}
                                   >
                                     {isAlumni ? "Alumni" : "Student"}
@@ -4637,8 +4637,8 @@ export default function AdminApplicationsScreen() {
 
                             <div
                               className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition shrink-0 ${isSelected
-                                  ? "border-brand bg-brand text-black"
-                                  : "border-black/15 bg-white"
+                                ? "border-brand bg-brand text-black"
+                                : "border-black/15 bg-white"
                                 }`}
                             >
                               {isSelected && <span className="block w-2 h-2 rounded-full bg-white" />}
@@ -4650,12 +4650,12 @@ export default function AdminApplicationsScreen() {
                               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                                 <span
                                   className={`font-bold px-2 py-0.5 rounded-md border ${match.tone === "exact"
-                                      ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                                      : match.tone === "district"
-                                        ? "bg-brand/20 text-black border-brand"
-                                        : match.tone === "available"
-                                          ? "bg-black/5 text-black border-black/15"
-                                          : "bg-rose-50 text-rose-700 border-rose-200"
+                                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                    : match.tone === "district"
+                                      ? "bg-brand/20 text-black border-brand"
+                                      : match.tone === "available"
+                                        ? "bg-black/5 text-black border-black/15"
+                                        : "bg-rose-50 text-rose-700 border-rose-200"
                                     }`}
                                 >
                                   {match.label}
@@ -5216,8 +5216,8 @@ export default function AdminApplicationsScreen() {
                           type="button"
                           onClick={() => togglePanelAlumni(clean)}
                           className={`text-left p-3 rounded-lg border transition cursor-pointer ${isSelected
-                              ? "border-black bg-brand/20"
-                              : "border-black/15 bg-white hover:bg-black/5"
+                            ? "border-black bg-brand/20"
+                            : "border-black/15 bg-white hover:bg-black/5"
                             }`}
                         >
                           <div className="flex items-center justify-between gap-2">
