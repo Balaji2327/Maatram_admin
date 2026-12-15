@@ -543,7 +543,6 @@ export default function AdminVolunteersScreen() {
       {/* 1. Yellow & White Sidebar */}
       <AdminSidebar
         activeTab="volunteers"
-        applicationsCount={applications.length}
         reviewedCount={volunteerStats.reviewed}
         pendingCount={volunteerStats.pending}
         onSignOutClick={() => setIsSignOutModalOpen(true)}

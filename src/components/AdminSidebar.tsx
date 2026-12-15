@@ -34,7 +34,6 @@ export type AdminTab =
 interface AdminSidebarProps {
   activeTab?: AdminTab;
   onTabChange?: (tab: AdminTab) => void;
-  applicationsCount?: number;
   reviewedCount?: number;
   pendingCount?: number;
   onSignOutClick: () => void;
@@ -43,7 +42,6 @@ interface AdminSidebarProps {
 export default function AdminSidebar({
   activeTab,
   onTabChange,
-  applicationsCount = 0,
   onSignOutClick,
 }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -263,7 +261,7 @@ export default function AdminSidebar({
       </div>
 
       {/* Floating Ask Mark AI Bot accessible across all admin pages */}
-      <AskMarkBot applicationsCount={applicationsCount} />
+      <AskMarkBot />
     </aside>
   );
 }

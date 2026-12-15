@@ -2089,7 +2089,6 @@ export default function AdminApplicationsScreen() {
           setActiveTab(tab);
           handleCloseApplicant();
         }}
-        applicationsCount={applications.length}
         reviewedCount={volunteerStats.reviewed}
         pendingCount={volunteerStats.pending}
         onSignOutClick={() => setIsSignOutModalOpen(true)}

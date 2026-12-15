@@ -98,7 +98,6 @@ export default function AdminDashboardScreen() {
       {/* 1. Yellow & White Sidebar */}
       <AdminSidebar
         activeTab="dashboard"
-        applicationsCount={applications.length}
         reviewedCount={volunteerStats.reviewed}
         pendingCount={volunteerStats.pending}
         onSignOutClick={() => setIsSignOutModalOpen(true)}
