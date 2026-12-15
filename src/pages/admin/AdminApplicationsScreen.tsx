@@ -130,7 +130,8 @@ function eventRoster(event: any, directory: any[]) {
       const person = keys.map(key => byKey.get(normalize(key))).find(Boolean);
       const email = normalize(entry.email || entry.volunteer_email || person?.email);
       if (!email || enrolled.has(email)) continue;
-      enrolled.set(email, { ...person, ...entry, id: email, email,
+      enrolled.set(email, {
+        ...person, ...entry, id: email, email,
         name: entry.name || person?.name || email,
         role: role || entry.role || person?.role,
       });
@@ -211,9 +212,9 @@ function UploadPreview({ url, title, onClose }: { url: string; title: string; on
           {!ready && !failed && <span role="status" className="absolute text-xs text-black/65">Loading document…</span>}
           {failed ? <p role="alert" className="text-xs text-black/65">This document could not be displayed.</p>
             : source && (pdf ? <iframe title={title} src={source} onLoad={() => setReady(true)}
-                className={`w-full h-[65vh] rounded-md border border-black/15 bg-white ${ready ? "" : "invisible"}`} />
+              className={`w-full h-[65vh] rounded-md border border-black/15 bg-white ${ready ? "" : "invisible"}`} />
               : <img src={source} alt={title} fetchPriority="high" onLoad={() => setReady(true)} onError={() => setFailed(true)}
-                  className={`max-h-[70vh] w-auto object-contain rounded-md border border-black/15 ${ready ? "" : "invisible"}`} />)}
+                className={`max-h-[70vh] w-auto object-contain rounded-md border border-black/15 ${ready ? "" : "invisible"}`} />)}
         </div>
         <footer className="p-3 border-t border-black/15 flex justify-end bg-white">
           <button type="button" onClick={onClose} className="px-5 py-2 bg-black text-white font-heading font-bold text-xs rounded-md cursor-pointer">
@@ -1126,7 +1127,7 @@ export default function AdminApplicationsScreen() {
       if (volRes?.success && Array.isArray(volRes.data) && volunteersList.length === 0) {
         setVolunteersList(volRes.data);
       }
-    } catch {}
+    } catch { }
   };
 
   const panelAlumniCandidates = useMemo(() => {
@@ -1201,7 +1202,7 @@ export default function AdminApplicationsScreen() {
       } else if (res.success && res.data?.meetLink) {
         setOrientationForm((p) => ({ ...p, meetLink: res.data.meetLink }));
       }
-    } catch {}
+    } catch { }
     finally {
       setIsGeneratingOrientationLink(false);
     }
@@ -1212,8 +1213,8 @@ export default function AdminApplicationsScreen() {
       targetIds && targetIds.length > 0
         ? targetIds
         : applications
-            .filter((a) => a.status === "physical_verification_done" || a.status === "home_visit_done")
-            .map((a) => a.id);
+          .filter((a) => a.status === "physical_verification_done" || a.status === "home_visit_done")
+          .map((a) => a.id);
     const today = new Date().toISOString().split("T")[0];
     const existingLink = selectedApplicant?.orientation_meet_link || "";
     setOrientationError("");
@@ -1389,7 +1390,7 @@ export default function AdminApplicationsScreen() {
         if (respData.additional_remarks) {
           try {
             ext = typeof respData.additional_remarks === "string" ? JSON.parse(respData.additional_remarks) : respData.additional_remarks;
-          } catch {}
+          } catch { }
         }
 
         const updatedApp = {
@@ -1757,16 +1758,16 @@ export default function AdminApplicationsScreen() {
           prev.map((app) =>
             app.id === applicantId
               ? {
-                  ...app,
-                  physical_volunteer_suggestion: volunteerNoteInput.trim(),
-                  physical_student_description: volunteerStudentDescriptionInput.trim(),
-                  physical_verification_photos: returnedPhotos,
-                  front_view_home: returnedPhotos.front_view_home || "",
-                  inside_home: returnedPhotos.inside_home || "",
-                  furniture: returnedPhotos.furniture || "",
-                  with_student: returnedPhotos.with_student || "",
-                  backward: returnedPhotos.backward || "",
-                }
+                ...app,
+                physical_volunteer_suggestion: volunteerNoteInput.trim(),
+                physical_student_description: volunteerStudentDescriptionInput.trim(),
+                physical_verification_photos: returnedPhotos,
+                front_view_home: returnedPhotos.front_view_home || "",
+                inside_home: returnedPhotos.inside_home || "",
+                furniture: returnedPhotos.furniture || "",
+                with_student: returnedPhotos.with_student || "",
+                backward: returnedPhotos.backward || "",
+              }
               : app
           )
         );
@@ -2201,609 +2202,478 @@ export default function AdminApplicationsScreen() {
                     selectedApplicant.panel_alumni_2_suggestion ||
                     selectedApplicant.video_volunteer_suggestion ||
                     selectedApplicant.admitted_college) && (
-                    <section className="space-y-3 rounded-lg border border-black/25 p-4">
-                      <h3 className="font-heading text-sm font-bold uppercase tracking-wider border-b border-black/20 pb-2">
-                        Volunteer Suggestions &amp; Selection Verification Report
-                      </h3>
+                      <section className="space-y-3 rounded-lg border border-black/25 p-4">
+                        <h3 className="font-heading text-sm font-bold uppercase tracking-wider border-b border-black/20 pb-2">
+                          Volunteer Suggestions &amp; Selection Verification Report
+                        </h3>
 
-                      {(selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion) && (
-                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
-                          <div className="font-bold uppercase text-[11px] text-black">
-                            Phase 1 — Televerification ({selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Volunteer"})
-                          </div>
-                          <p className="text-black whitespace-pre-wrap">
-                            {selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion}
-                          </p>
-                        </div>
-                      )}
-
-                      {selectedApplicant.physical_volunteer_suggestion && (
-                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
-                          <div className="font-bold uppercase text-[11px] text-black">
-                            Phase 2 — Physical Verification ({selectedApplicant.physical_volunteer_name || "Volunteer"})
-                          </div>
-                          <p className="text-black whitespace-pre-wrap">{selectedApplicant.physical_volunteer_suggestion}</p>
-                          {selectedApplicant.physical_student_description && (
-                            <p className="text-black/80 pt-1">
-                              <strong>Home / Student Notes:</strong> {selectedApplicant.physical_student_description}
+                        {(selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion) && (
+                          <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                            <div className="font-bold uppercase text-[11px] text-black">
+                              Phase 1 — Televerification ({selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Volunteer"})
+                            </div>
+                            <p className="text-black whitespace-pre-wrap">
+                              {selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion}
                             </p>
-                          )}
-                        </div>
-                      )}
-
-                      {(selectedApplicant.panel_subadmin_suggestion ||
-                        selectedApplicant.panel_alumni_1_suggestion ||
-                        selectedApplicant.panel_alumni_2_suggestion ||
-                        selectedApplicant.video_volunteer_suggestion) && (
-                        <div className="rounded border border-black/15 p-3 text-xs space-y-1.5">
-                          <div className="font-bold uppercase text-[11px] text-black">
-                            Phase 3 — Video Call Interview Panel Suggestions
                           </div>
-                          {selectedApplicant.panel_subadmin_suggestion && (
-                            <p><strong>Sub-Admin ({selectedApplicant.panel_subadmin_name || "Sub-Admin"}):</strong> {selectedApplicant.panel_subadmin_suggestion}</p>
-                          )}
-                          {selectedApplicant.panel_alumni_1_suggestion && (
-                            <p><strong>Alumni 1 ({selectedApplicant.panel_alumni_1_name || "Alumni 1"}):</strong> {selectedApplicant.panel_alumni_1_suggestion}</p>
-                          )}
-                          {selectedApplicant.panel_alumni_2_suggestion && (
-                            <p><strong>Alumni 2 ({selectedApplicant.panel_alumni_2_name || "Alumni 2"}):</strong> {selectedApplicant.panel_alumni_2_suggestion}</p>
-                          )}
-                          {!selectedApplicant.panel_subadmin_suggestion &&
-                            !selectedApplicant.panel_alumni_1_suggestion &&
-                            !selectedApplicant.panel_alumni_2_suggestion &&
-                            selectedApplicant.video_volunteer_suggestion && (
-                              <p className="whitespace-pre-wrap">{selectedApplicant.video_volunteer_suggestion}</p>
-                          )}
-                        </div>
-                      )}
+                        )}
 
-                      {(selectedApplicant.direct_interview_location || selectedApplicant.admitted_college) && (
-                        <div className="rounded border border-black/15 p-3 text-xs space-y-1">
-                          <div className="font-bold uppercase text-[11px] text-black">
-                            Phase 4 — Direct Interview &amp; Final Admission
+                        {selectedApplicant.physical_volunteer_suggestion && (
+                          <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                            <div className="font-bold uppercase text-[11px] text-black">
+                              Phase 2 — Physical Verification ({selectedApplicant.physical_volunteer_name || "Volunteer"})
+                            </div>
+                            <p className="text-black whitespace-pre-wrap">{selectedApplicant.physical_volunteer_suggestion}</p>
+                            {selectedApplicant.physical_student_description && (
+                              <p className="text-black/80 pt-1">
+                                <strong>Home / Student Notes:</strong> {selectedApplicant.physical_student_description}
+                              </p>
+                            )}
                           </div>
-                          {selectedApplicant.direct_interview_location && (
-                            <p><strong>Interview Location:</strong> {selectedApplicant.direct_interview_location}</p>
+                        )}
+
+                        {(selectedApplicant.panel_subadmin_suggestion ||
+                          selectedApplicant.panel_alumni_1_suggestion ||
+                          selectedApplicant.panel_alumni_2_suggestion ||
+                          selectedApplicant.video_volunteer_suggestion) && (
+                            <div className="rounded border border-black/15 p-3 text-xs space-y-1.5">
+                              <div className="font-bold uppercase text-[11px] text-black">
+                                Phase 3 — Video Call Interview Panel Suggestions
+                              </div>
+                              {selectedApplicant.panel_subadmin_suggestion && (
+                                <p><strong>Sub-Admin ({selectedApplicant.panel_subadmin_name || "Sub-Admin"}):</strong> {selectedApplicant.panel_subadmin_suggestion}</p>
+                              )}
+                              {selectedApplicant.panel_alumni_1_suggestion && (
+                                <p><strong>Alumni 1 ({selectedApplicant.panel_alumni_1_name || "Alumni 1"}):</strong> {selectedApplicant.panel_alumni_1_suggestion}</p>
+                              )}
+                              {selectedApplicant.panel_alumni_2_suggestion && (
+                                <p><strong>Alumni 2 ({selectedApplicant.panel_alumni_2_name || "Alumni 2"}):</strong> {selectedApplicant.panel_alumni_2_suggestion}</p>
+                              )}
+                              {!selectedApplicant.panel_subadmin_suggestion &&
+                                !selectedApplicant.panel_alumni_1_suggestion &&
+                                !selectedApplicant.panel_alumni_2_suggestion &&
+                                selectedApplicant.video_volunteer_suggestion && (
+                                  <p className="whitespace-pre-wrap">{selectedApplicant.video_volunteer_suggestion}</p>
+                                )}
+                            </div>
                           )}
-                          {selectedApplicant.admitted_college && (
-                            <p>
-                              <strong>Admitted College:</strong> {selectedApplicant.admitted_college} — {selectedApplicant.admitted_department} ({selectedApplicant.admitted_location}
-                              {selectedApplicant.admitted_year ? `, ${selectedApplicant.admitted_year}` : ""})
-                            </p>
-                          )}
-                          {selectedApplicant.admission_closing_remarks && (
-                            <p><strong>Closing Remarks:</strong> {selectedApplicant.admission_closing_remarks}</p>
-                          )}
-                        </div>
-                      )}
-                    </section>
-                  )}
+
+                        {(selectedApplicant.direct_interview_location || selectedApplicant.admitted_college) && (
+                          <div className="rounded border border-black/15 p-3 text-xs space-y-1">
+                            <div className="font-bold uppercase text-[11px] text-black">
+                              Phase 4 — Direct Interview &amp; Final Admission
+                            </div>
+                            {selectedApplicant.direct_interview_location && (
+                              <p><strong>Interview Location:</strong> {selectedApplicant.direct_interview_location}</p>
+                            )}
+                            {selectedApplicant.admitted_college && (
+                              <p>
+                                <strong>Admitted College:</strong> {selectedApplicant.admitted_college} — {selectedApplicant.admitted_department} ({selectedApplicant.admitted_location}
+                                {selectedApplicant.admitted_year ? `, ${selectedApplicant.admitted_year}` : ""})
+                              </p>
+                            )}
+                            {selectedApplicant.admission_closing_remarks && (
+                              <p><strong>Closing Remarks:</strong> {selectedApplicant.admission_closing_remarks}</p>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    )}
                 </div>
 
                 {/* 4-PHASE SELECTION & VERIFICATION PIPELINE */}
                 <div className="print:hidden">
-                {(() => {
-                  // Rule: Once admin rejects the application, NO verification box, NO suggestion, NO reassign volunteer option.
-                  // Only student details alone show.
-                  if (selectedApplicant.status === "rejected") {
-                    return null;
-                  }
+                  {(() => {
+                    // Rule: Once admin rejects the application, NO verification box, NO suggestion, NO reassign volunteer option.
+                    // Only student details alone show.
+                    if (selectedApplicant.status === "rejected") {
+                      return null;
+                    }
 
-                  const isFinalSelected =
-                    selectedApplicant.status === "selected";
+                    const isFinalSelected =
+                      selectedApplicant.status === "selected";
 
-                  if (isFinalSelected) {
-                    return (
-                      <div className="p-5 rounded-lg border bg-brand/10 border-brand/60">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-md bg-black text-white flex items-center justify-center">
-                              <CheckBadgeIcon className="w-6 h-6 stroke-[2]" />
-                            </div>
-                            <div>
-                              <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
-                                Admission Confirmed &amp; Application Closed
-                              </h4>
-                              <p className="text-xs text-black/90 mt-0.5">
-                                Candidate has cleared all 4 verification phases and is unlocked for the Student &amp; Alumni Portal.
-                              </p>
-                            </div>
-                          </div>
-                          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-brand/15 text-black border border-brand/60 text-xs font-bold rounded-md">
-                            <CheckCircleIcon className="w-4 h-4 text-black" />
-                            Application Closed
-                          </span>
-                        </div>
-                        {(selectedApplicant.admitted_college || selectedApplicant.admitted_department || selectedApplicant.admitted_location || selectedApplicant.admission_document_url) && (
-                          <div className="mt-4 pt-4 border-t border-black/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                            {selectedApplicant.admitted_college && (
-                              <div className="bg-black/5 rounded-md p-2.5">
-                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">College</span>
-                                <span className="font-semibold text-black">{selectedApplicant.admitted_college}</span>
-                              </div>
-                            )}
-                            {selectedApplicant.admitted_department && (
-                              <div className="bg-black/5 rounded-md p-2.5">
-                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Department</span>
-                                <span className="font-semibold text-black">{selectedApplicant.admitted_department}</span>
-                              </div>
-                            )}
-                            {selectedApplicant.admitted_location && (
-                              <div className="bg-black/5 rounded-md p-2.5">
-                                <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Location &amp; Year</span>
-                                <span className="font-semibold text-black">
-                                  {selectedApplicant.admitted_location}{selectedApplicant.admitted_year ? ` • ${selectedApplicant.admitted_year}` : ""}
-                                </span>
-                              </div>
-                            )}
-                            {selectedApplicant.admission_document_url && (
-                              <div className="bg-black/5 rounded-md p-2.5 flex items-center justify-between gap-2">
-                                <div>
-                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Admission Document</span>
-                                  <span className="font-semibold text-black">Stored in S3</span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewImage({ url: selectedApplicant.admission_document_url, title: "Admission / Allotment Document" })}
-                                  className="px-2.5 py-1.5 bg-black text-white text-[11px] font-bold rounded cursor-pointer hover:bg-black/85"
-                                >
-                                  View
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  const currentAction = getNextPhaseAction(selectedApplicant.status);
-
-                  // ================= PHASE 2: PHYSICAL VERIFICATION =================
-                  if (
-                    selectedApplicant.status === "telephonic_done" ||
-                    selectedApplicant.status === "televerification_done" ||
-                    selectedApplicant.status === "physical_verification_in_progress"
-                  ) {
-                    const hasPhysicalVolunteer = Boolean(
-                      selectedApplicant.physical_volunteer_name &&
-                      selectedApplicant.physical_volunteer_name.trim() !== ""
-                    );
-                    const getPhysicalPhoto = (slotKey: string): string => {
-                      const photosObj =
-                        selectedApplicant.physical_verification_photos ||
-                        selectedApplicant.photos ||
-                        {};
-                      const camelKey = slotKey.replace(/_([a-z])/g, (_, g) => g.toUpperCase());
-
+                    if (isFinalSelected) {
                       return (
-                        photosObj[slotKey] ||
-                        selectedApplicant[slotKey] ||
-                        photosObj[camelKey] ||
-                        selectedApplicant[camelKey] ||
-                        ""
-                      );
-                    };
-
-                    const physicalPhotos: Record<string, string> = {
-                      front_view_home: getPhysicalPhoto("front_view_home"),
-                      inside_home: getPhysicalPhoto("inside_home"),
-                      furniture: getPhysicalPhoto("furniture"),
-                      with_student: getPhysicalPhoto("with_student"),
-                      backward: getPhysicalPhoto("backward"),
-                    };
-
-                    const hasPhysicalSuggestion = Boolean(
-                      selectedApplicant.physical_volunteer_suggestion?.trim() &&
-                      selectedApplicant.physical_student_description?.trim() &&
-                      PHYSICAL_PHOTO_SLOTS.every(({ key }) => physicalPhotos[key])
-                    );
-
-                    return (
-                      <div className="p-6 rounded-xl border bg-brand/10 border-brand/60 space-y-5">
-                        {/* Header Banner */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-brand/60">
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider flex items-center gap-2">
-                                <HomeModernIcon className="w-5 h-5 text-black" />
-                                <span>Second Phase: Physical Verification</span>
-                              </h4>
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
-                                <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
-                                {hasPhysicalVolunteer
-                                  ? hasPhysicalSuggestion
-                                    ? "Report Submitted"
-                                    : "Phase 2 In Progress"
-                                  : "Waiting for Volunteer Assignment"}
-                              </span>
+                        <div className="p-5 rounded-lg border bg-brand/10 border-brand/60">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-md bg-black text-white flex items-center justify-center">
+                                <CheckBadgeIcon className="w-6 h-6 stroke-[2]" />
+                              </div>
+                              <div>
+                                <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
+                                  Admission Confirmed &amp; Application Closed
+                                </h4>
+                                <p className="text-xs text-black/90 mt-0.5">
+                                  Candidate has cleared all 4 verification phases and is unlocked for the Student &amp; Alumni Portal.
+                                </p>
+                              </div>
                             </div>
-                            <p className="text-xs text-black mt-1">
-                              Phase 1 Televerification completed. Field / in-person verification of applicant residence, economic status, and living conditions.
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {hasPhysicalVolunteer ? (
-                              <button
-                                type="button"
-                                onClick={() => openVolunteerAssignment("physical")}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-brand/15 text-black text-xs font-bold rounded-md border border-brand/60 transition cursor-pointer"
-                                title="Change or reassign physical verification volunteer"
-                              >
-                                <UserPlusIcon className="w-3.5 h-3.5 text-black" />
-                                <span>Reassign Physical Volunteer</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => openVolunteerAssignment("physical")}
-                                className="inline-flex items-center gap-2 px-4 py-2 bg-brand hover:brightness-95 text-black text-xs font-heading font-bold uppercase tracking-wider rounded-md transition cursor-pointer"
-                              >
-                                <UserPlusIcon className="w-4 h-4 text-black stroke-[2.5]" />
-                                <span>Assign Volunteer for Physical Verification</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* SECTION A: Phase 1 Televerification Report (Completed) */}
-                        <div className="bg-white p-4.5 rounded-lg border border-brand/60 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-black" />
-                              Phase 1: Televerification Report (Completed)
-                            </span>
-                            <span className="text-[11px] text-black/65">
-                              Verified by:{" "}
-                              <strong className="text-black font-bold">
-                                {selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Admin Review"}
-                              </strong>
-                              {selectedApplicant.tele_volunteer_role ? ` (${selectedApplicant.tele_volunteer_role})` : ""}
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-brand/15 text-black border border-brand/60 text-xs font-bold rounded-md">
+                              <CheckCircleIcon className="w-4 h-4 text-black" />
+                              Application Closed
                             </span>
                           </div>
-
-                          <div className="p-3 bg-brand/15 border border-brand/60 rounded-md">
-                            <p className="text-xs font-bold text-black leading-relaxed italic">
-                              &quot;{selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion || "Telephonic screening cleared. Recommended for physical verification."}&quot;
-                            </p>
-                          </div>
-
-                          {(selectedApplicant.tele_volunteer_affiliation || selectedApplicant.tele_volunteer_email || selectedApplicant.tele_volunteer_phone) && (
-                            <div className="text-[11px] text-black/65 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                              {selectedApplicant.tele_volunteer_affiliation && (
-                                <span>Affiliation: <strong className="text-black">{selectedApplicant.tele_volunteer_affiliation}</strong></span>
+                          {(selectedApplicant.admitted_college || selectedApplicant.admitted_department || selectedApplicant.admitted_location || selectedApplicant.admission_document_url) && (
+                            <div className="mt-4 pt-4 border-t border-black/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                              {selectedApplicant.admitted_college && (
+                                <div className="bg-black/5 rounded-md p-2.5">
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">College</span>
+                                  <span className="font-semibold text-black">{selectedApplicant.admitted_college}</span>
+                                </div>
                               )}
-                              {selectedApplicant.tele_volunteer_email && (
-                                <span>Email: <strong className="text-black">{selectedApplicant.tele_volunteer_email}</strong></span>
+                              {selectedApplicant.admitted_department && (
+                                <div className="bg-black/5 rounded-md p-2.5">
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Department</span>
+                                  <span className="font-semibold text-black">{selectedApplicant.admitted_department}</span>
+                                </div>
                               )}
-                              {selectedApplicant.tele_volunteer_phone && (
-                                <span>Contact: <strong className="text-black">{selectedApplicant.tele_volunteer_phone}</strong></span>
+                              {selectedApplicant.admitted_location && (
+                                <div className="bg-black/5 rounded-md p-2.5">
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Location &amp; Year</span>
+                                  <span className="font-semibold text-black">
+                                    {selectedApplicant.admitted_location}{selectedApplicant.admitted_year ? ` • ${selectedApplicant.admitted_year}` : ""}
+                                  </span>
+                                </div>
+                              )}
+                              {selectedApplicant.admission_document_url && (
+                                <div className="bg-black/5 rounded-md p-2.5 flex items-center justify-between gap-2">
+                                  <div>
+                                    <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Admission Document</span>
+                                    <span className="font-semibold text-black">Stored in S3</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewImage({ url: selectedApplicant.admission_document_url, title: "Admission / Allotment Document" })}
+                                    className="px-2.5 py-1.5 bg-black text-white text-[11px] font-bold rounded cursor-pointer hover:bg-black/85"
+                                  >
+                                    View
+                                  </button>
+                                </div>
                               )}
                             </div>
                           )}
                         </div>
+                      );
+                    }
 
-                        {/* SECTION B: Phase 2 Physical Verification Status & Actions */}
-                        {hasPhysicalVolunteer ? (
-                          <div className="bg-white p-5 rounded-lg border border-brand/60 space-y-5">
-                            {/* Volunteer info strip */}
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-md">
-                                  <UserIcon className="w-3.5 h-3.5 text-black" />
-                                  Assigned Physical Volunteer: {selectedApplicant.physical_volunteer_name}
+                    const currentAction = getNextPhaseAction(selectedApplicant.status);
+
+                    // ================= PHASE 2: PHYSICAL VERIFICATION =================
+                    if (
+                      selectedApplicant.status === "telephonic_done" ||
+                      selectedApplicant.status === "televerification_done" ||
+                      selectedApplicant.status === "physical_verification_in_progress"
+                    ) {
+                      const hasPhysicalVolunteer = Boolean(
+                        selectedApplicant.physical_volunteer_name &&
+                        selectedApplicant.physical_volunteer_name.trim() !== ""
+                      );
+                      const getPhysicalPhoto = (slotKey: string): string => {
+                        const photosObj =
+                          selectedApplicant.physical_verification_photos ||
+                          selectedApplicant.photos ||
+                          {};
+                        const camelKey = slotKey.replace(/_([a-z])/g, (_, g) => g.toUpperCase());
+
+                        return (
+                          photosObj[slotKey] ||
+                          selectedApplicant[slotKey] ||
+                          photosObj[camelKey] ||
+                          selectedApplicant[camelKey] ||
+                          ""
+                        );
+                      };
+
+                      const physicalPhotos: Record<string, string> = {
+                        front_view_home: getPhysicalPhoto("front_view_home"),
+                        inside_home: getPhysicalPhoto("inside_home"),
+                        furniture: getPhysicalPhoto("furniture"),
+                        with_student: getPhysicalPhoto("with_student"),
+                        backward: getPhysicalPhoto("backward"),
+                      };
+
+                      const hasPhysicalSuggestion = Boolean(
+                        selectedApplicant.physical_volunteer_suggestion?.trim() &&
+                        selectedApplicant.physical_student_description?.trim() &&
+                        PHYSICAL_PHOTO_SLOTS.every(({ key }) => physicalPhotos[key])
+                      );
+
+                      return (
+                        <div className="p-6 rounded-xl border bg-brand/10 border-brand/60 space-y-5">
+                          {/* Header Banner */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-brand/60">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider flex items-center gap-2">
+                                  <HomeModernIcon className="w-5 h-5 text-black" />
+                                  <span>Second Phase: Physical Verification</span>
+                                </h4>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
+                                  <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
+                                  {hasPhysicalVolunteer
+                                    ? hasPhysicalSuggestion
+                                      ? "Report Submitted"
+                                      : "Phase 2 In Progress"
+                                    : "Waiting for Volunteer Assignment"}
                                 </span>
-                                {selectedApplicant.physical_volunteer_role && (
-                                  <span className="text-[11px] text-black/65 font-medium">
-                                    • {selectedApplicant.physical_volunteer_role} {selectedApplicant.physical_volunteer_affiliation ? `(${selectedApplicant.physical_volunteer_affiliation})` : ""}
-                                  </span>
-                                )}
                               </div>
+                              <p className="text-xs text-black mt-1">
+                                Phase 1 Televerification completed. Field / in-person verification of applicant residence, economic status, and living conditions.
+                              </p>
+                            </div>
 
-                              <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
-                                hasPhysicalSuggestion
-                                  ? "bg-brand/15 text-black border-brand/60"
-                                  : "bg-brand/15 text-black border-brand/60"
-                              }`}>
-                                {hasPhysicalSuggestion ? <> <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Physical Findings Submitted</> : "Waiting for Volunteer Suggestion"}
+                            <div className="flex items-center gap-2">
+                              {hasPhysicalVolunteer ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openVolunteerAssignment("physical")}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-brand/15 text-black text-xs font-bold rounded-md border border-brand/60 transition cursor-pointer"
+                                  title="Change or reassign physical verification volunteer"
+                                >
+                                  <UserPlusIcon className="w-3.5 h-3.5 text-black" />
+                                  <span>Reassign Physical Volunteer</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openVolunteerAssignment("physical")}
+                                  className="inline-flex items-center gap-2 px-4 py-2 bg-brand hover:brightness-95 text-black text-xs font-heading font-bold uppercase tracking-wider rounded-md transition cursor-pointer"
+                                >
+                                  <UserPlusIcon className="w-4 h-4 text-black stroke-[2.5]" />
+                                  <span>Assign Volunteer for Physical Verification</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* SECTION A: Phase 1 Televerification Report (Completed) */}
+                          <div className="bg-white p-4.5 rounded-lg border border-brand/60 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-black" />
+                                Phase 1: Televerification Report (Completed)
+                              </span>
+                              <span className="text-[11px] text-black/65">
+                                Verified by:{" "}
+                                <strong className="text-black font-bold">
+                                  {selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Admin Review"}
+                                </strong>
+                                {selectedApplicant.tele_volunteer_role ? ` (${selectedApplicant.tele_volunteer_role})` : ""}
                               </span>
                             </div>
 
-                            {/* Editing / Recording mode */}
-                            {editingVolunteerId === `physical_${selectedApplicant.id}` ? (
-                              <div className="space-y-4 bg-brand/15 p-5 rounded-lg border border-brand/60">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-heading font-bold text-xs text-black uppercase tracking-wider">
-                                    Record / Edit Physical Verification Report
-                                  </span>
-                                  <span className="text-[10px] text-black/65 font-medium">
-                                    Capture 5 home visit photos, student description & final suggestion
-                                  </span>
-                                </div>
+                            <div className="p-3 bg-brand/15 border border-brand/60 rounded-md">
+                              <p className="text-xs font-bold text-black leading-relaxed italic">
+                                &quot;{selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion || "Telephonic screening cleared. Recommended for physical verification."}&quot;
+                              </p>
+                            </div>
 
-                                {/* 1. Photos */}
-                                <div>
-                                  <label className="block text-xs font-bold text-black mb-2">
-                                    1. Five Mandatory Home Visit Photos
-                                  </label>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                                    {PHYSICAL_PHOTO_SLOTS.map((slot, idx) => {
-                                      const photoUrl = getPhysicalPhotoUrl(adminPhysicalPhotos[slot.key]);
-                                      return (
-                                        <div
-                                          key={slot.key}
-                                          className="bg-white p-2.5 rounded-md border border-black/15 flex flex-col justify-between"
-                                        >
-                                          <div className="flex items-center justify-between mb-1.5">
-                                            <span className="font-heading font-bold text-[11px] text-black line-clamp-1">
-                                              {idx + 1}. {slot.title}
-                                            </span>
-                                            {photoUrl ? (
-                                              <span className="px-1.5 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
-                                                <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Added
-                                              </span>
-                                            ) : (
-                                              <span className="px-1.5 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
-                                                Required
-                                              </span>
-                                            )}
-                                          </div>
-
-                                          {photoUrl ? (
-                                            <div className="relative group rounded-lg overflow-hidden border border-black/15 aspect-[4/3] bg-black">
-                                              <img
-                                                src={photoUrl}
-                                                alt={slot.title}
-                                                className="w-full h-full object-cover"
-                                              />
-                                              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
-                                                <button
-                                                  type="button"
-                                                  onClick={() => setPreviewImage({ url: photoUrl, title: slot.title })}
-                                                  className="p-1.5 bg-white text-black rounded-lg hover:bg-black/5 transition cursor-pointer"
-                                                  title="View Full Size"
-                                                >
-                                                  <EyeIcon className="w-4 h-4" />
-                                                </button>
-                                                <label
-                                                  className="p-1.5 bg-white text-black rounded-lg hover:bg-black/5 transition cursor-pointer"
-                                                  title="Replace Photo"
-                                                >
-                                                  <ArrowUpTrayIcon className="w-4 h-4" />
-                                                  <input
-                                                    type="file"
-                                                    accept="image/*"
-                                                    className="hidden"
-                                                    onChange={(e) => handleAdminPhotoUpload(slot.key, e)}
-                                                  />
-                                                </label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleAdminRemovePhoto(slot.key)}
-                                                  className="p-1.5 bg-black text-white rounded-lg hover:bg-black transition cursor-pointer"
-                                                  title="Delete Photo"
-                                                >
-                                                  <TrashIcon className="w-4 h-4" />
-                                                </button>
-                                              </div>
-                                            </div>
-                                          ) : (
-                                            <label className="border-2 border-dashed border-black/15 hover:border-brand bg-black/5 hover:bg-brand/15 rounded-lg aspect-[4/3] flex flex-col items-center justify-center gap-1 cursor-pointer transition p-2 text-center">
-                                              <CameraIcon className="w-5 h-5 text-black/65" />
-                                              <span className="text-[10px] font-bold text-black">Upload Photo</span>
-                                              <input
-                                                type="file"
-                                                accept="image/*"
-                                                className="hidden"
-                                                onChange={(e) => handleAdminPhotoUpload(slot.key, e)}
-                                              />
-                                            </label>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-
-                                {/* 2. Student description */}
-                                <div className="space-y-1.5">
-                                  <label className="block text-xs font-bold text-black">
-                                    2. Description about the Student
-                                  </label>
-                                  <textarea
-                                    value={volunteerStudentDescriptionInput}
-                                    onChange={(e) => setVolunteerStudentDescriptionInput(e.target.value)}
-                                    placeholder="Enter description about student's family, living conditions, environment observed during home visit..."
-                                    rows={3}
-                                    className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
-                                  />
-                                </div>
-
-                                {/* 3. Final suggestion */}
-                                <div className="space-y-1.5">
-                                  <label className="block text-xs font-bold text-black">
-                                    3. Final Suggestion
-                                  </label>
-                                  <textarea
-                                    value={volunteerNoteInput}
-                                    onChange={(e) => setVolunteerNoteInput(e.target.value)}
-                                    placeholder="Enter final recommendation (e.g. Recommended for admission due to genuine financial distress and verified academic drive)..."
-                                    rows={2}
-                                    className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
-                                  />
-                                </div>
-
-                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-brand/60">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingVolunteerId(null);
-                                      setVolunteerNoteInput("");
-                                      setVolunteerStudentDescriptionInput("");
-                                    }}
-                                    className="px-4 py-2 text-xs font-bold text-black hover:bg-black/10 rounded-md transition cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isSavingVolunteerNote || PHYSICAL_PHOTO_SLOTS.some(({ key }) => !adminPhysicalPhotos[key]) || !volunteerStudentDescriptionInput.trim() || !volunteerNoteInput.trim()}
-                                    onClick={() => handleSavePhysicalVolunteerNote(selectedApplicant.id)}
-                                    className="px-5 py-2 text-xs font-heading font-bold text-white bg-black hover:bg-black rounded-md transition cursor-pointer"
-                                  >
-                                    {isSavingVolunteerNote ? "Saving..." : "Save Physical Report"}
-                                  </button>
-                                </div>
+                            {(selectedApplicant.tele_volunteer_affiliation || selectedApplicant.tele_volunteer_email || selectedApplicant.tele_volunteer_phone) && (
+                              <div className="text-[11px] text-black/65 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+                                {selectedApplicant.tele_volunteer_affiliation && (
+                                  <span>Affiliation: <strong className="text-black">{selectedApplicant.tele_volunteer_affiliation}</strong></span>
+                                )}
+                                {selectedApplicant.tele_volunteer_email && (
+                                  <span>Email: <strong className="text-black">{selectedApplicant.tele_volunteer_email}</strong></span>
+                                )}
+                                {selectedApplicant.tele_volunteer_phone && (
+                                  <span>Contact: <strong className="text-black">{selectedApplicant.tele_volunteer_phone}</strong></span>
+                                )}
                               </div>
-                            ) : !hasPhysicalSuggestion ? (
-                              /* Case 1: Waiting for volunteer report */
-                              <div className="bg-brand/15 p-5 rounded-lg border border-brand/60 space-y-4">
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <span className="text-xs font-heading font-bold uppercase tracking-wider text-black flex items-center gap-2">
-                                    <ClockIcon className="w-4 h-4 text-black animate-spin" />
-                                    Physical Verification Status: Waiting for Volunteer Suggestion
+                            )}
+                          </div>
+
+                          {/* SECTION B: Phase 2 Physical Verification Status & Actions */}
+                          {hasPhysicalVolunteer ? (
+                            <div className="bg-white p-5 rounded-lg border border-brand/60 space-y-5">
+                              {/* Volunteer info strip */}
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-md">
+                                    <UserIcon className="w-3.5 h-3.5 text-black" />
+                                    Assigned Physical Volunteer: {selectedApplicant.physical_volunteer_name}
                                   </span>
-                                  <span className="text-[11px] text-black">
-                                    Assigned Volunteer: <strong className="text-black font-bold">{selectedApplicant.physical_volunteer_name}</strong>
-                                  </span>
+                                  {selectedApplicant.physical_volunteer_role && (
+                                    <span className="text-[11px] text-black/65 font-medium">
+                                      • {selectedApplicant.physical_volunteer_role} {selectedApplicant.physical_volunteer_affiliation ? `(${selectedApplicant.physical_volunteer_affiliation})` : ""}
+                                    </span>
+                                  )}
                                 </div>
 
-                                <p className="text-xs text-black leading-relaxed font-medium">
-                                  Waiting for volunteer suggestion. Assigned volunteer <strong>{selectedApplicant.physical_volunteer_name}</strong> is conducting in-person/home verification. Once the 5 pictures, student description, and final suggestion are submitted, the decision options to Move to Next Phase or Reject will appear here.
-                                </p>
-
-                                <div className="pt-3 border-t border-brand/60 flex flex-wrap items-center justify-end gap-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingVolunteerId(`physical_${selectedApplicant.id}`);
-                                      setVolunteerNoteInput(selectedApplicant.physical_volunteer_suggestion || "");
-                                      setVolunteerStudentDescriptionInput(selectedApplicant.physical_student_description || selectedApplicant.student_description || "");
-                                      setAdminPhysicalPhotos(physicalPhotos);
-                                    }}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-heading font-bold transition cursor-pointer"
-                                  >
-                                    <PencilSquareIcon className="w-3.5 h-3.5 text-black" />
-                                    <span>Record Suggestion</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => openVolunteerAssignment("physical")}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-black/5 text-black border border-black/15 rounded-md text-xs font-heading font-bold transition cursor-pointer"
-                                  >
-                                    <UserPlusIcon className="w-3.5 h-3.5 text-black" />
-                                    <span>Reassign Volunteer</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => setIsRejectModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-heading font-bold transition cursor-pointer"
-                                  >
-                                    <XCircleIcon className="w-3.5 h-3.5 text-black/65" />
-                                    <span>Reject</span>
-                                  </button>
-                                </div>
+                                <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${hasPhysicalSuggestion
+                                    ? "bg-brand/15 text-black border-brand/60"
+                                    : "bg-brand/15 text-black border-brand/60"
+                                  }`}>
+                                  {hasPhysicalSuggestion ? <> <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Physical Findings Submitted</> : "Waiting for Volunteer Suggestion"}
+                                </span>
                               </div>
-                            ) : (
-                              /* Case 2: Volunteer Report Submitted */
-                              <div className="space-y-4">
-                                {/* 1. Photos Gallery */}
-                                <div className="space-y-2">
+
+                              {/* Editing / Recording mode */}
+                              {editingVolunteerId === `physical_${selectedApplicant.id}` ? (
+                                <div className="space-y-4 bg-brand/15 p-5 rounded-lg border border-brand/60">
                                   <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
-                                      <PhotoIcon className="w-4 h-4 text-black" />
-                                      Five Mandatory Home Visit Photos
+                                    <span className="font-heading font-bold text-xs text-black uppercase tracking-wider">
+                                      Record / Edit Physical Verification Report
                                     </span>
                                     <span className="text-[10px] text-black/65 font-medium">
-                                      Click any photo to view full size
+                                      Capture 5 home visit photos, student description & final suggestion
                                     </span>
                                   </div>
 
-                                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                                    {PHYSICAL_PHOTO_SLOTS.map((slot, idx) => {
-                                      const photoUrl = getPhysicalPhotoUrl(physicalPhotos[slot.key]);
-                                      return (
-                                        <div
-                                          key={slot.key}
-                                          className="bg-black/5 p-2 rounded-md border border-black/15 flex flex-col justify-between"
-                                        >
-                                          <div className="flex items-center justify-between mb-1.5">
-                                            <span className="font-heading font-bold text-[10px] text-black line-clamp-1">
-                                              {idx + 1}. {slot.title}
-                                            </span>
+                                  {/* 1. Photos */}
+                                  <div>
+                                    <label className="block text-xs font-bold text-black mb-2">
+                                      1. Five Mandatory Home Visit Photos
+                                    </label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                      {PHYSICAL_PHOTO_SLOTS.map((slot, idx) => {
+                                        const photoUrl = getPhysicalPhotoUrl(adminPhysicalPhotos[slot.key]);
+                                        return (
+                                          <div
+                                            key={slot.key}
+                                            className="bg-white p-2.5 rounded-md border border-black/15 flex flex-col justify-between"
+                                          >
+                                            <div className="flex items-center justify-between mb-1.5">
+                                              <span className="font-heading font-bold text-[11px] text-black line-clamp-1">
+                                                {idx + 1}. {slot.title}
+                                              </span>
+                                              {photoUrl ? (
+                                                <span className="px-1.5 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
+                                                  <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Added
+                                                </span>
+                                              ) : (
+                                                <span className="px-1.5 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
+                                                  Required
+                                                </span>
+                                              )}
+                                            </div>
+
                                             {photoUrl ? (
-                                              <span className="px-1 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
-                                                <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Added
-                                              </span>
+                                              <div className="relative group rounded-lg overflow-hidden border border-black/15 aspect-[4/3] bg-black">
+                                                <img
+                                                  src={photoUrl}
+                                                  alt={slot.title}
+                                                  className="w-full h-full object-cover"
+                                                />
+                                                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setPreviewImage({ url: photoUrl, title: slot.title })}
+                                                    className="p-1.5 bg-white text-black rounded-lg hover:bg-black/5 transition cursor-pointer"
+                                                    title="View Full Size"
+                                                  >
+                                                    <EyeIcon className="w-4 h-4" />
+                                                  </button>
+                                                  <label
+                                                    className="p-1.5 bg-white text-black rounded-lg hover:bg-black/5 transition cursor-pointer"
+                                                    title="Replace Photo"
+                                                  >
+                                                    <ArrowUpTrayIcon className="w-4 h-4" />
+                                                    <input
+                                                      type="file"
+                                                      accept="image/*"
+                                                      className="hidden"
+                                                      onChange={(e) => handleAdminPhotoUpload(slot.key, e)}
+                                                    />
+                                                  </label>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleAdminRemovePhoto(slot.key)}
+                                                    className="p-1.5 bg-black text-white rounded-lg hover:bg-black transition cursor-pointer"
+                                                    title="Delete Photo"
+                                                  >
+                                                    <TrashIcon className="w-4 h-4" />
+                                                  </button>
+                                                </div>
+                                              </div>
                                             ) : (
-                                              <span className="px-1 py-0.5 bg-black/10 text-black text-[10px] font-bold rounded">
-                                                Pending
-                                              </span>
+                                              <label className="border-2 border-dashed border-black/15 hover:border-brand bg-black/5 hover:bg-brand/15 rounded-lg aspect-[4/3] flex flex-col items-center justify-center gap-1 cursor-pointer transition p-2 text-center">
+                                                <CameraIcon className="w-5 h-5 text-black/65" />
+                                                <span className="text-[10px] font-bold text-black">Upload Photo</span>
+                                                <input
+                                                  type="file"
+                                                  accept="image/*"
+                                                  className="hidden"
+                                                  onChange={(e) => handleAdminPhotoUpload(slot.key, e)}
+                                                />
+                                              </label>
                                             )}
                                           </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
 
-                                          {photoUrl ? (
-                                            <button
-                                              type="button"
-                                              onClick={() => setPreviewImage({ url: photoUrl, title: slot.title })}
-                                              className="relative group rounded-lg overflow-hidden border border-black/15 aspect-[4/3] bg-black cursor-pointer block w-full text-left"
-                                            >
-                                              <img
-                                                src={photoUrl}
-                                                alt={slot.title}
-                                                className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                                              />
-                                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                                                <span className="px-2 py-1 bg-white/90 text-black text-[10px] font-bold rounded-md flex items-center gap-1">
-                                                  <EyeIcon className="w-3 h-3" /> View
-                                                </span>
-                                              </div>
-                                            </button>
-                                          ) : (
-                                            <div className="rounded-lg border border-dashed border-black/15 bg-white aspect-[4/3] flex flex-col items-center justify-center text-black/65 gap-1">
-                                              <CameraIcon className="w-5 h-5 text-black/65" />
-                                              <span className="text-[10px] font-medium">Not Captured</span>
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
+                                  {/* 2. Student description */}
+                                  <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold text-black">
+                                      2. Description about the Student
+                                    </label>
+                                    <textarea
+                                      value={volunteerStudentDescriptionInput}
+                                      onChange={(e) => setVolunteerStudentDescriptionInput(e.target.value)}
+                                      placeholder="Enter description about student's family, living conditions, environment observed during home visit..."
+                                      rows={3}
+                                      className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
+                                    />
+                                  </div>
+
+                                  {/* 3. Final suggestion */}
+                                  <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold text-black">
+                                      3. Final Suggestion
+                                    </label>
+                                    <textarea
+                                      value={volunteerNoteInput}
+                                      onChange={(e) => setVolunteerNoteInput(e.target.value)}
+                                      placeholder="Enter final recommendation (e.g. Recommended for admission due to genuine financial distress and verified academic drive)..."
+                                      rows={2}
+                                      className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
+                                    />
+                                  </div>
+
+                                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-brand/60">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingVolunteerId(null);
+                                        setVolunteerNoteInput("");
+                                        setVolunteerStudentDescriptionInput("");
+                                      }}
+                                      className="px-4 py-2 text-xs font-bold text-black hover:bg-black/10 rounded-md transition cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isSavingVolunteerNote || PHYSICAL_PHOTO_SLOTS.some(({ key }) => !adminPhysicalPhotos[key]) || !volunteerStudentDescriptionInput.trim() || !volunteerNoteInput.trim()}
+                                      onClick={() => handleSavePhysicalVolunteerNote(selectedApplicant.id)}
+                                      className="px-5 py-2 text-xs font-heading font-bold text-white bg-black hover:bg-black rounded-md transition cursor-pointer"
+                                    >
+                                      {isSavingVolunteerNote ? "Saving..." : "Save Physical Report"}
+                                    </button>
                                   </div>
                                 </div>
-
-                                {/* 2. Student Description */}
-                                <div className="space-y-1 bg-black/5 p-4 rounded-md border border-black/15">
-                                  <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-black block">
-                                    Description about the Student:
-                                  </span>
-                                  <p className="text-xs font-medium text-black leading-relaxed">
-                                    {selectedApplicant.physical_student_description ||
-                                      selectedApplicant.student_description ||
-                                      "Student description recorded during field visit."}
-                                  </p>
-                                </div>
-
-                                {/* 3. Final Suggestion */}
-                                <div className="space-y-1 bg-brand/15 p-4 rounded-md border border-brand/60">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-black block">
-                                      Final Suggestion:
+                              ) : !hasPhysicalSuggestion ? (
+                                /* Case 1: Waiting for volunteer report */
+                                <div className="bg-brand/15 p-5 rounded-lg border border-brand/60 space-y-4">
+                                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <span className="text-xs font-heading font-bold uppercase tracking-wider text-black flex items-center gap-2">
+                                      <ClockIcon className="w-4 h-4 text-black animate-spin" />
+                                      Physical Verification Status: Waiting for Volunteer Suggestion
                                     </span>
-                                    <span className="text-[10px] text-black font-bold">
-                                      — {selectedApplicant.physical_volunteer_name || "Volunteer"}
+                                    <span className="text-[11px] text-black">
+                                      Assigned Volunteer: <strong className="text-black font-bold">{selectedApplicant.physical_volunteer_name}</strong>
                                     </span>
                                   </div>
-                                  <p className="text-xs font-bold text-black leading-relaxed italic">
-                                    &quot;{selectedApplicant.physical_volunteer_suggestion || "Recommended for next stage."}&quot;
-                                  </p>
-                                </div>
 
-                                {/* Phase 2 Decision Bar */}
-                                <div className="pt-3 border-t border-brand/60 flex flex-col sm:flex-row items-center justify-between gap-3">
-                                  <div className="flex items-center gap-2">
+                                  <p className="text-xs text-black leading-relaxed font-medium">
+                                    Waiting for volunteer suggestion. Assigned volunteer <strong>{selectedApplicant.physical_volunteer_name}</strong> is conducting in-person/home verification. Once the 5 pictures, student description, and final suggestion are submitted, the decision options to Move to Next Phase or Reject will appear here.
+                                  </p>
+
+                                  <div className="pt-3 border-t border-brand/60 flex flex-wrap items-center justify-end gap-2.5">
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2812,486 +2682,717 @@ export default function AdminApplicationsScreen() {
                                         setVolunteerStudentDescriptionInput(selectedApplicant.physical_student_description || selectedApplicant.student_description || "");
                                         setAdminPhysicalPhotos(physicalPhotos);
                                       }}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-heading font-bold transition cursor-pointer"
                                     >
                                       <PencilSquareIcon className="w-3.5 h-3.5 text-black" />
-                                      <span>Edit Report</span>
+                                      <span>Record Suggestion</span>
                                     </button>
 
                                     <button
                                       type="button"
                                       onClick={() => openVolunteerAssignment("physical")}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-black/5 text-black border border-black/15 rounded-md text-xs font-heading font-bold transition cursor-pointer"
                                     >
-                                      <UserPlusIcon className="w-3.5 h-3.5 text-black/65" />
+                                      <UserPlusIcon className="w-3.5 h-3.5 text-black" />
                                       <span>Reassign Volunteer</span>
-                                    </button>
-                                  </div>
-
-                                  <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
-                                    <button
-                                      type="button"
-                                      disabled={isAdvancingPhase || selectedApplicant.status === "rejected"}
-                                      onClick={handleMoveNextPhase}
-                                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
-                                      title="Approve physical verification and move to Phase 3 (Video Call Interview)"
-                                    >
-                                      {isAdvancingPhase ? (
-                                        <>
-                                          <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                          <span>Advancing...</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <VideoCameraIcon className="w-4 h-4 text-white stroke-[2.5]" />
-                                          <span>Move to Phase 3 (Video Call Interview)</span>
-                                          <ArrowRightIcon className="w-3.5 h-3.5" />
-                                        </>
-                                      )}
                                     </button>
 
                                     <button
                                       type="button"
                                       onClick={() => setIsRejectModalOpen(true)}
-                                      disabled={selectedApplicant.status === "rejected"}
-                                      className="inline-flex items-center gap-2 px-4 py-2.5 font-heading font-bold text-xs uppercase tracking-wider rounded-md border bg-white hover:bg-brand/15 text-black border-brand/60 hover:border-brand cursor-pointer"
-                                      title="Reject application based on physical verification"
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-heading font-bold transition cursor-pointer"
                                     >
-                                      <XCircleIcon className="w-4 h-4 text-black/65" />
+                                      <XCircleIcon className="w-3.5 h-3.5 text-black/65" />
                                       <span>Reject</span>
                                     </button>
                                   </div>
                                 </div>
+                              ) : (
+                                /* Case 2: Volunteer Report Submitted */
+                                <div className="space-y-4">
+                                  {/* 1. Photos Gallery */}
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
+                                        <PhotoIcon className="w-4 h-4 text-black" />
+                                        Five Mandatory Home Visit Photos
+                                      </span>
+                                      <span className="text-[10px] text-black/65 font-medium">
+                                        Click any photo to view full size
+                                      </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                                      {PHYSICAL_PHOTO_SLOTS.map((slot, idx) => {
+                                        const photoUrl = getPhysicalPhotoUrl(physicalPhotos[slot.key]);
+                                        return (
+                                          <div
+                                            key={slot.key}
+                                            className="bg-black/5 p-2 rounded-md border border-black/15 flex flex-col justify-between"
+                                          >
+                                            <div className="flex items-center justify-between mb-1.5">
+                                              <span className="font-heading font-bold text-[10px] text-black line-clamp-1">
+                                                {idx + 1}. {slot.title}
+                                              </span>
+                                              {photoUrl ? (
+                                                <span className="px-1 py-0.5 bg-brand/15 text-black text-[10px] font-bold rounded">
+                                                  <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Added
+                                                </span>
+                                              ) : (
+                                                <span className="px-1 py-0.5 bg-black/10 text-black text-[10px] font-bold rounded">
+                                                  Pending
+                                                </span>
+                                              )}
+                                            </div>
+
+                                            {photoUrl ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => setPreviewImage({ url: photoUrl, title: slot.title })}
+                                                className="relative group rounded-lg overflow-hidden border border-black/15 aspect-[4/3] bg-black cursor-pointer block w-full text-left"
+                                              >
+                                                <img
+                                                  src={photoUrl}
+                                                  alt={slot.title}
+                                                  className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                                                />
+                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                                  <span className="px-2 py-1 bg-white/90 text-black text-[10px] font-bold rounded-md flex items-center gap-1">
+                                                    <EyeIcon className="w-3 h-3" /> View
+                                                  </span>
+                                                </div>
+                                              </button>
+                                            ) : (
+                                              <div className="rounded-lg border border-dashed border-black/15 bg-white aspect-[4/3] flex flex-col items-center justify-center text-black/65 gap-1">
+                                                <CameraIcon className="w-5 h-5 text-black/65" />
+                                                <span className="text-[10px] font-medium">Not Captured</span>
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 2. Student Description */}
+                                  <div className="space-y-1 bg-black/5 p-4 rounded-md border border-black/15">
+                                    <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-black block">
+                                      Description about the Student:
+                                    </span>
+                                    <p className="text-xs font-medium text-black leading-relaxed">
+                                      {selectedApplicant.physical_student_description ||
+                                        selectedApplicant.student_description ||
+                                        "Student description recorded during field visit."}
+                                    </p>
+                                  </div>
+
+                                  {/* 3. Final Suggestion */}
+                                  <div className="space-y-1 bg-brand/15 p-4 rounded-md border border-brand/60">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-black block">
+                                        Final Suggestion:
+                                      </span>
+                                      <span className="text-[10px] text-black font-bold">
+                                        — {selectedApplicant.physical_volunteer_name || "Volunteer"}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs font-bold text-black leading-relaxed italic">
+                                      &quot;{selectedApplicant.physical_volunteer_suggestion || "Recommended for next stage."}&quot;
+                                    </p>
+                                  </div>
+
+                                  {/* Phase 2 Decision Bar */}
+                                  <div className="pt-3 border-t border-brand/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingVolunteerId(`physical_${selectedApplicant.id}`);
+                                          setVolunteerNoteInput(selectedApplicant.physical_volunteer_suggestion || "");
+                                          setVolunteerStudentDescriptionInput(selectedApplicant.physical_student_description || selectedApplicant.student_description || "");
+                                          setAdminPhysicalPhotos(physicalPhotos);
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                      >
+                                        <PencilSquareIcon className="w-3.5 h-3.5 text-black" />
+                                        <span>Edit Report</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => openVolunteerAssignment("physical")}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                      >
+                                        <UserPlusIcon className="w-3.5 h-3.5 text-black/65" />
+                                        <span>Reassign Volunteer</span>
+                                      </button>
+                                    </div>
+
+                                    <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
+                                      <button
+                                        type="button"
+                                        disabled={isAdvancingPhase || selectedApplicant.status === "rejected"}
+                                        onClick={handleMoveNextPhase}
+                                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
+                                        title="Approve physical verification and move to Phase 3 (Video Call Interview)"
+                                      >
+                                        {isAdvancingPhase ? (
+                                          <>
+                                            <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            <span>Advancing...</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <VideoCameraIcon className="w-4 h-4 text-white stroke-[2.5]" />
+                                            <span>Move to Phase 3 (Video Call Interview)</span>
+                                            <ArrowRightIcon className="w-3.5 h-3.5" />
+                                          </>
+                                        )}
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setIsRejectModalOpen(true)}
+                                        disabled={selectedApplicant.status === "rejected"}
+                                        className="inline-flex items-center gap-2 px-4 py-2.5 font-heading font-bold text-xs uppercase tracking-wider rounded-md border bg-white hover:bg-brand/15 text-black border-brand/60 hover:border-brand cursor-pointer"
+                                        title="Reject application based on physical verification"
+                                      >
+                                        <XCircleIcon className="w-4 h-4 text-black/65" />
+                                        <span>Reject</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            /* No physical volunteer assigned yet */
+                            <div className="bg-white p-5 rounded-lg border border-brand/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div>
+                                <span className="text-xs font-bold text-black block mb-0.5">
+                                  Action Required: Assign Volunteer for Physical Verification
+                                </span>
+                                <p className="text-xs text-black">
+                                  Select a verified volunteer located near <strong>{selectedApplicant.district || "student residence"}</strong> to conduct physical field / home verification.
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openVolunteerAssignment("physical")}
+                                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:brightness-95 text-black font-heading font-bold text-xs uppercase tracking-wider rounded-md transition cursor-pointer"
+                                >
+                                  <UserPlusIcon className="w-4 h-4 text-black stroke-[2.5]" />
+                                  <span>Assign Volunteer</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsRejectModalOpen(true)}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md font-heading font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                                >
+                                  <XCircleIcon className="w-4 h-4 text-black/65" />
+                                  <span>Reject</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    // ================= PHASE 3 OR PHASE 4 BANNER =================
+                    if (
+                      selectedApplicant.status === "physical_verification_done" ||
+                      selectedApplicant.status === "home_visit_done" ||
+                      selectedApplicant.status === "orientation_scheduled" ||
+                      selectedApplicant.status === "video_interview_in_progress" ||
+                      selectedApplicant.status === "video_interview_done" ||
+                      selectedApplicant.status === "shortlisted" ||
+                      selectedApplicant.status === "direct_interview_in_progress" ||
+                      selectedApplicant.status === "direct_interview_done"
+                    ) {
+                      let phaseTitle = "Third Phase: Video Call Interview";
+                      let phaseDesc = "Phase 2 Physical Verification cleared. Virtual advisory committee interaction in progress.";
+                      let phaseBadge = "Phase 3 Active";
+
+                      if (selectedApplicant.status === "orientation_scheduled") {
+                        phaseTitle = "Pre-Phase 3: Online Orientation Session";
+                        phaseDesc = "Both Admin and Student join the Orientation link during the scheduled window. Automatically advances to Phase 3 once the end time completes.";
+                        phaseBadge = "Orientation Scheduled";
+                      } else if (selectedApplicant.status === "physical_verification_done" || selectedApplicant.status === "home_visit_done") {
+                        phaseTitle = "Phase 2 Cleared: Ready for Online Orientation";
+                        phaseDesc = "Schedule the Online Orientation meeting link and timing before moving to Phase 3 Panelist Assignment.";
+                        phaseBadge = "Ready for Orientation";
+                      } else if (
+                        selectedApplicant.status === "video_interview_done" ||
+                        selectedApplicant.status === "shortlisted" ||
+                        selectedApplicant.status === "direct_interview_in_progress" ||
+                        selectedApplicant.status === "direct_interview_done"
+                      ) {
+                        phaseTitle = "Fourth Phase: Direct Interview (Final Stage)";
+                        phaseDesc = "Phase 3 Video Call cleared. Direct in-person panel interview with senior trustees.";
+                        phaseBadge = "Phase 4 (Final Stage) Active";
+                      }
+
+                      return (
+                        <div className="p-5 rounded-lg border bg-brand/10 border-brand/60 space-y-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
+                                  {phaseTitle}
+                                </h4>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
+                                  <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
+                                  {phaseBadge}
+                                </span>
+                              </div>
+                              <p className="text-xs text-black mt-0.5">{phaseDesc}</p>
+                              {selectedApplicant.direct_interview_location && <p className="mt-2 text-sm font-semibold text-black">Interview location: {selectedApplicant.direct_interview_location}</p>}
+                            </div>
+                          </div>
+
+                          {/* Verification History / Remarks */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {selectedApplicant.tele_volunteer_suggestion && (
+                              <div className="bg-white p-3.5 rounded-md border border-brand/60">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-black/65 block mb-1">
+                                  Phase 1 Televerification ({selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Volunteer"}):
+                                </span>
+                                <p className="text-xs font-bold text-black italic">
+                                  &quot;{selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion}&quot;
+                                </p>
+                              </div>
+                            )}
+                            {selectedApplicant.physical_volunteer_suggestion && (
+                              <div className="bg-white p-3.5 rounded-md border border-brand/60">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-black block mb-1">
+                                  Phase 2 Physical Verification ({selectedApplicant.physical_volunteer_name || "Volunteer"}):
+                                </span>
+                                <p className="text-xs font-bold text-black italic">
+                                  &quot;{selectedApplicant.physical_volunteer_suggestion}&quot;
+                                </p>
+                                <p className="mt-2 text-xs text-black">{selectedApplicant.physical_student_description}</p>
+                                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                                  {PHYSICAL_PHOTO_SLOTS.map(({ key, title }) => {
+                                    const url = getPhysicalPhotoUrl(selectedApplicant.physical_verification_photos?.[key] || selectedApplicant[key]);
+                                    return url && (
+                                      <a key={key} href={url} target="_blank" rel="noreferrer">
+                                        <img src={url} alt={title} className="w-full aspect-square rounded-lg object-cover" />
+                                        <span className="text-xs">{title}</span>
+                                      </a>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             )}
                           </div>
-                        ) : (
-                          /* No physical volunteer assigned yet */
-                          <div className="bg-white p-5 rounded-lg border border-brand/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div>
-                              <span className="text-xs font-bold text-black block mb-0.5">
-                                Action Required: Assign Volunteer for Physical Verification
-                              </span>
-                              <p className="text-xs text-black">
-                                Select a verified volunteer located near <strong>{selectedApplicant.district || "student residence"}</strong> to conduct physical field / home verification.
-                              </p>
+
+                          {phaseBadge !== "Phase 3 Active" && selectedApplicant.video_volunteer_suggestion && (
+                            <div className="rounded-md border border-brand/60 bg-white p-3.5">
+                              <h5 className="text-xs font-bold">Phase 3 interview suggestion</h5>
+                              <p className="mt-1 whitespace-pre-wrap text-sm">{selectedApplicant.video_volunteer_suggestion}</p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => openVolunteerAssignment("physical")}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:brightness-95 text-black font-heading font-bold text-xs uppercase tracking-wider rounded-md transition cursor-pointer"
-                              >
-                                <UserPlusIcon className="w-4 h-4 text-black stroke-[2.5]" />
-                                <span>Assign Volunteer</span>
-                              </button>
+                          )}
+
+                          {/* Online Orientation Card */}
+                          {(selectedApplicant.status === "physical_verification_done" ||
+                            selectedApplicant.status === "home_visit_done" ||
+                            selectedApplicant.status === "orientation_scheduled") && (
+                              <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-3">
+                                <div className="flex items-center justify-between gap-3 flex-wrap">
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
+                                      <CalendarDaysIcon className="w-5 h-5 stroke-[2.2]" />
+                                    </div>
+                                    <div>
+                                      <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
+                                        Online Orientation Meeting
+                                      </span>
+                                      <span className="text-[11px] text-black/65">
+                                        {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_start_at && selectedApplicant.orientation_end_at
+                                          ? `${new Date(selectedApplicant.orientation_start_at).toLocaleString()} – ${new Date(selectedApplicant.orientation_end_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                          : "Schedule an orientation meeting link & time window before Phase 3 Panel Assignment."}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openOrientationModal([selectedApplicant.id])}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                  >
+                                    <CalendarDaysIcon className="w-4 h-4 stroke-[2.2]" />
+                                    <span>{selectedApplicant.status === "orientation_scheduled" ? "Reschedule Orientation" : "Schedule Orientation"}</span>
+                                  </button>
+                                </div>
+
+                                {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_meet_link && (
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
+                                    <div className="min-w-0 flex-1">
+                                      <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
+                                        Orientation Meeting Link (Auto-advances to Phase 3 after end time)
+                                      </span>
+                                      <a
+                                        href={selectedApplicant.orientation_meet_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-xs font-mono font-bold text-black hover:underline truncate block"
+                                      >
+                                        {selectedApplicant.orientation_meet_link}
+                                      </a>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          navigator.clipboard.writeText(selectedApplicant.orientation_meet_link);
+                                          alert("Orientation link copied!");
+                                        }}
+                                        className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold cursor-pointer"
+                                      >
+                                        Copy Link
+                                      </button>
+                                      <a
+                                        href={selectedApplicant.orientation_meet_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider cursor-pointer"
+                                      >
+                                        <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                                        <span>Join Orientation</span>
+                                      </a>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                          {/* Phase 3 Interview Panelists & Google Meet Card */}
+                          {selectedApplicant.status === "video_interview_in_progress" && (() => {
+                            const hasPanelAssigned = Boolean(
+                              selectedApplicant.panel_subadmin_email &&
+                              selectedApplicant.panel_alumni_1_email &&
+                              selectedApplicant.panel_alumni_2_email
+                            );
+                            const isAssignedSubAdmin =
+                              Boolean(currentAdminEmail) &&
+                              String(selectedApplicant.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail;
+                            const panelists = [
+                              {
+                                roleLabel: "Sub-Admin Panelist",
+                                name: selectedApplicant.panel_subadmin_name,
+                                email: selectedApplicant.panel_subadmin_email,
+                                suggestion: selectedApplicant.panel_subadmin_suggestion,
+                              },
+                              {
+                                roleLabel: "Alumni Panelist 1",
+                                name: selectedApplicant.panel_alumni_1_name,
+                                email: selectedApplicant.panel_alumni_1_email,
+                                suggestion: selectedApplicant.panel_alumni_1_suggestion,
+                              },
+                              {
+                                roleLabel: "Alumni Panelist 2",
+                                name: selectedApplicant.panel_alumni_2_name,
+                                email: selectedApplicant.panel_alumni_2_email,
+                                suggestion: selectedApplicant.panel_alumni_2_suggestion,
+                              },
+                            ];
+
+                            return (
+                              <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-4">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
+                                      <UserGroupIcon className="w-5 h-5 stroke-[2.2]" />
+                                    </div>
+                                    <div>
+                                      <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
+                                        Phase 3 Interview Panel (1 Sub-Admin + 2 Alumni)
+                                      </span>
+                                      <span className="text-[11px] text-black/65">
+                                        {hasPanelAssigned
+                                          ? "3 panelists assigned. Panelists receive the full application and Phase 1 & 2 reports in their portal."
+                                          : "Assign 1 Sub-Admin and 2 Alumni to conduct the Phase 3 Video Call Interview."}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={openAssignPanelistsModal}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-black hover:bg-black/90 text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                  >
+                                    <UserPlusIcon className="w-4 h-4 stroke-[2.2]" />
+                                    <span>{hasPanelAssigned ? "Reassign Panelists" : "Assign Panelists"}</span>
+                                  </button>
+                                </div>
+
+                                {hasPanelAssigned && (
+                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    {panelists.map((p, idx) => (
+                                      <div key={idx} className="p-3 rounded-md border border-black/15 bg-black/5 space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[10px] font-bold uppercase tracking-wider text-black/65">{p.roleLabel}</span>
+                                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.suggestion ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
+                                            {p.suggestion ? "Submitted" : "Pending"}
+                                          </span>
+                                        </div>
+                                        <p className="text-xs font-bold text-black truncate">{p.name}</p>
+                                        <p className="text-[11px] text-black/65 truncate">{p.email}</p>
+                                        {p.suggestion && (
+                                          <p className="mt-1.5 p-2 rounded bg-white border border-black/10 text-xs text-black italic">
+                                            &quot;{p.suggestion}&quot;
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
+                                      Google Meet Room URL (Shared with Panelists &amp; Student)
+                                    </span>
+                                    <a
+                                      href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com"}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-xs font-mono font-bold text-black hover:underline truncate block"
+                                    >
+                                      {selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "Generated automatically when panelists are assigned"}
+                                    </a>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {(selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const link = selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com";
+                                          navigator.clipboard.writeText(link);
+                                          alert("Google Meet link copied to clipboard!");
+                                        }}
+                                        className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
+                                      >
+                                        Copy Link
+                                      </button>
+                                    )}
+                                    {isAssignedSubAdmin && (selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
+                                      <a
+                                        href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                      >
+                                        <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                                        <span>Join Interview</span>
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {isAssignedSubAdmin && (
+                                  <VideoInterviewSuggestion
+                                    key={`${selectedApplicant.id}-panel`}
+                                    id={selectedApplicant.id}
+                                    isPanelist={true}
+                                    label="Your Sub-Admin Panelist Suggestion (with Mic & Transcript)"
+                                    saved={selectedApplicant.panel_subadmin_suggestion || ""}
+                                    onSaved={(suggestion) => {
+                                      const update = (app: any) =>
+                                        app?.id === selectedApplicant.id
+                                          ? { ...app, panel_subadmin_suggestion: suggestion }
+                                          : app;
+                                      setSelectedApplicant(update);
+                                      setApplications((previous) => previous.map(update));
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            );
+                          })()}
+
+                          {/* Decision Bar */}
+                          <div className="pt-2 border-t border-brand/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+                            <span className="text-xs text-black font-medium">
+                              Admin decision for {phaseTitle}:
+                            </span>
+                            <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
+                              {(() => {
+                                const submittedPanelCount = [
+                                  selectedApplicant.panel_subadmin_suggestion,
+                                  selectedApplicant.panel_alumni_1_suggestion,
+                                  selectedApplicant.panel_alumni_2_suggestion,
+                                ].filter((s) => Boolean(String(s || "").trim())).length;
+                                const isWaitingForPanelists =
+                                  selectedApplicant.status === "video_interview_in_progress" && submittedPanelCount < 3;
+
+                                if (isWaitingForPanelists) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-bold">
+                                      <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+                                      <span>Waiting for all 3 panelist suggestions ({submittedPanelCount}/3 submitted)</span>
+                                    </span>
+                                  );
+                                }
+
+                                return currentAction ? (
+                                  <button
+                                    type="button"
+                                    disabled={isAdvancingPhase}
+                                    onClick={handleMoveNextPhase}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
+                                  >
+                                    {isAdvancingPhase ? (
+                                      <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        <span>Advancing...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <currentAction.icon className="w-4 h-4 text-white stroke-[2.5]" />
+                                        <span>{currentAction.buttonText}</span>
+                                        <ArrowRightIcon className="w-3.5 h-3.5" />
+                                      </>
+                                    )}
+                                  </button>
+                                ) : null;
+                              })()}
+
                               <button
                                 type="button"
                                 onClick={() => setIsRejectModalOpen(true)}
-                                className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-brand/15 text-black border border-brand/60 rounded-md font-heading font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-brand/15 text-black border border-brand/60 hover:border-brand font-heading font-bold text-xs uppercase tracking-wider rounded-md cursor-pointer"
                               >
                                 <XCircleIcon className="w-4 h-4 text-black/65" />
                                 <span>Reject</span>
                               </button>
                             </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  // ================= PHASE 3 OR PHASE 4 BANNER =================
-                  if (
-                    selectedApplicant.status === "physical_verification_done" ||
-                    selectedApplicant.status === "home_visit_done" ||
-                    selectedApplicant.status === "orientation_scheduled" ||
-                    selectedApplicant.status === "video_interview_in_progress" ||
-                    selectedApplicant.status === "video_interview_done" ||
-                    selectedApplicant.status === "shortlisted" ||
-                    selectedApplicant.status === "direct_interview_in_progress" ||
-                    selectedApplicant.status === "direct_interview_done"
-                  ) {
-                    let phaseTitle = "Third Phase: Video Call Interview";
-                    let phaseDesc = "Phase 2 Physical Verification cleared. Virtual advisory committee interaction in progress.";
-                    let phaseBadge = "Phase 3 Active";
-
-                    if (selectedApplicant.status === "orientation_scheduled") {
-                      phaseTitle = "Pre-Phase 3: Online Orientation Session";
-                      phaseDesc = "Both Admin and Student join the Orientation link during the scheduled window. Automatically advances to Phase 3 once the end time completes.";
-                      phaseBadge = "Orientation Scheduled";
-                    } else if (selectedApplicant.status === "physical_verification_done" || selectedApplicant.status === "home_visit_done") {
-                      phaseTitle = "Phase 2 Cleared: Ready for Online Orientation";
-                      phaseDesc = "Schedule the Online Orientation meeting link and timing before moving to Phase 3 Panelist Assignment.";
-                      phaseBadge = "Ready for Orientation";
-                    } else if (
-                      selectedApplicant.status === "video_interview_done" ||
-                      selectedApplicant.status === "shortlisted" ||
-                      selectedApplicant.status === "direct_interview_in_progress" ||
-                      selectedApplicant.status === "direct_interview_done"
-                    ) {
-                      phaseTitle = "Fourth Phase: Direct Interview (Final Stage)";
-                      phaseDesc = "Phase 3 Video Call cleared. Direct in-person panel interview with senior trustees.";
-                      phaseBadge = "Phase 4 (Final Stage) Active";
+                        </div>
+                      );
                     }
 
-                    return (
-                      <div className="p-5 rounded-lg border bg-brand/10 border-brand/60 space-y-4">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div>
+                    const isVolunteerAssigned = Boolean(
+                      selectedApplicant.volunteer_name &&
+                      selectedApplicant.volunteer_name.trim() !== "" &&
+                      selectedApplicant.volunteer_name !== "Admin Review"
+                    );
+                    const hasVolunteerFeedback = Boolean(
+                      selectedApplicant.volunteer_suggestion &&
+                      selectedApplicant.volunteer_suggestion.trim() !== "" &&
+                      !selectedApplicant.volunteer_suggestion.startsWith("Application rejected")
+                    );
+
+                    // 1. Fresh Application (Starting state): No volunteer assigned yet.
+                    if (!isVolunteerAssigned && !hasVolunteerFeedback) {
+                      return null;
+                    }
+
+                    // Phase 1: Volunteer Assigned, waiting for suggestion:
+                    if (!hasVolunteerFeedback) {
+                      return (
+                        <div className="p-5 rounded-lg border bg-brand/10 border-brand/60">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
+                                    First Phase: Volunteer Televerification
+                                  </h4>
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
+                                    <UserIcon className="w-3.5 h-3.5 text-black" />
+                                    Assigned Volunteer: {selectedApplicant.volunteer_name}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-black mt-0.5">
+                                  Telephonic verification in progress by assigned volunteer.
+                                </p>
+                              </div>
+                            </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
-                                {phaseTitle}
-                              </h4>
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
-                                <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
-                                {phaseBadge}
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand/15 text-black text-[11px] font-bold rounded-lg border border-brand/60">
+                                <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+                                Waiting for Volunteer Suggestion
                               </span>
-                            </div>
-                            <p className="text-xs text-black mt-0.5">{phaseDesc}</p>
-                            {selectedApplicant.direct_interview_location && <p className="mt-2 text-sm font-semibold text-black">Interview location: {selectedApplicant.direct_interview_location}</p>}
-                          </div>
-                        </div>
-
-                        {/* Verification History / Remarks */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {selectedApplicant.tele_volunteer_suggestion && (
-                            <div className="bg-white p-3.5 rounded-md border border-brand/60">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-black/65 block mb-1">
-                                Phase 1 Televerification ({selectedApplicant.tele_volunteer_name || selectedApplicant.volunteer_name || "Volunteer"}):
-                              </span>
-                              <p className="text-xs font-bold text-black italic">
-                                &quot;{selectedApplicant.tele_volunteer_suggestion || selectedApplicant.volunteer_suggestion}&quot;
-                              </p>
-                            </div>
-                          )}
-                          {selectedApplicant.physical_volunteer_suggestion && (
-                            <div className="bg-white p-3.5 rounded-md border border-brand/60">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-black block mb-1">
-                                Phase 2 Physical Verification ({selectedApplicant.physical_volunteer_name || "Volunteer"}):
-                              </span>
-                              <p className="text-xs font-bold text-black italic">
-                                &quot;{selectedApplicant.physical_volunteer_suggestion}&quot;
-                              </p>
-                              <p className="mt-2 text-xs text-black">{selectedApplicant.physical_student_description}</p>
-                              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                                {PHYSICAL_PHOTO_SLOTS.map(({ key, title }) => {
-                                  const url = getPhysicalPhotoUrl(selectedApplicant.physical_verification_photos?.[key] || selectedApplicant[key]);
-                                  return url && (
-                                    <a key={key} href={url} target="_blank" rel="noreferrer">
-                                      <img src={url} alt={title} className="w-full aspect-square rounded-lg object-cover" />
-                                      <span className="text-xs">{title}</span>
-                                    </a>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {phaseBadge !== "Phase 3 Active" && selectedApplicant.video_volunteer_suggestion && (
-                          <div className="rounded-md border border-brand/60 bg-white p-3.5">
-                            <h5 className="text-xs font-bold">Phase 3 interview suggestion</h5>
-                            <p className="mt-1 whitespace-pre-wrap text-sm">{selectedApplicant.video_volunteer_suggestion}</p>
-                          </div>
-                        )}
-
-                        {/* Online Orientation Card */}
-                        {(selectedApplicant.status === "physical_verification_done" ||
-                          selectedApplicant.status === "home_visit_done" ||
-                          selectedApplicant.status === "orientation_scheduled") && (
-                          <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-3">
-                            <div className="flex items-center justify-between gap-3 flex-wrap">
-                              <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
-                                  <CalendarDaysIcon className="w-5 h-5 stroke-[2.2]" />
-                                </div>
-                                <div>
-                                  <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
-                                    Online Orientation Meeting
-                                  </span>
-                                  <span className="text-[11px] text-black/65">
-                                    {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_start_at && selectedApplicant.orientation_end_at
-                                      ? `${new Date(selectedApplicant.orientation_start_at).toLocaleString()} – ${new Date(selectedApplicant.orientation_end_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-                                      : "Schedule an orientation meeting link & time window before Phase 3 Panel Assignment."}
-                                  </span>
-                                </div>
-                              </div>
-
                               <button
                                 type="button"
-                                onClick={() => openOrientationModal([selectedApplicant.id])}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
+                                onClick={() => openVolunteerAssignment("televerification")}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-brand/15 text-black text-xs font-bold rounded-md border border-brand/60 transition cursor-pointer"
                               >
-                                <CalendarDaysIcon className="w-4 h-4 stroke-[2.2]" />
-                                <span>{selectedApplicant.status === "orientation_scheduled" ? "Reschedule Orientation" : "Schedule Orientation"}</span>
+                                <UserPlusIcon className="w-3.5 h-3.5 text-black" />
+                                <span>Reassign Volunteer</span>
                               </button>
                             </div>
+                          </div>
 
-                            {selectedApplicant.status === "orientation_scheduled" && selectedApplicant.orientation_meet_link && (
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
-                                <div className="min-w-0 flex-1">
-                                  <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
-                                    Orientation Meeting Link (Auto-advances to Phase 3 after end time)
-                                  </span>
-                                  <a
-                                    href={selectedApplicant.orientation_meet_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs font-mono font-bold text-black hover:underline truncate block"
-                                  >
-                                    {selectedApplicant.orientation_meet_link}
-                                  </a>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
+                          <div className="mt-4">
+                            {editingVolunteerId === selectedApplicant.id ? (
+                              <div className="space-y-3 bg-white p-4 rounded-md border border-brand/60">
+                                <label className="block text-xs font-bold text-black">
+                                  Enter Volunteer Feedback / Suggestion:
+                                </label>
+                                <textarea
+                                  value={volunteerNoteInput}
+                                  onChange={(e) => setVolunteerNoteInput(e.target.value)}
+                                  placeholder="Enter volunteer suggestion (e.g., student verified via phone call, genuine financial need, mother is daily wage worker, strongly recommended for support)..."
+                                  rows={3}
+                                  className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
+                                />
+                                <div className="flex items-center justify-end gap-2">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      navigator.clipboard.writeText(selectedApplicant.orientation_meet_link);
-                                      alert("Orientation link copied!");
+                                      setEditingVolunteerId(null);
+                                      setVolunteerNoteInput("");
                                     }}
-                                    className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold cursor-pointer"
+                                    className="px-3 py-1.5 text-xs font-bold text-black hover:bg-black/10 rounded-lg transition cursor-pointer"
                                   >
-                                    Copy Link
+                                    Cancel
                                   </button>
-                                  <a
-                                    href={selectedApplicant.orientation_meet_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider cursor-pointer"
+                                  <button
+                                    type="button"
+                                    disabled={isSavingVolunteerNote}
+                                    onClick={() => handleSaveVolunteerNote(selectedApplicant.id)}
+                                    className="px-4 py-1.5 text-xs font-bold text-black bg-brand hover:brightness-95 rounded-lg transition cursor-pointer"
                                   >
-                                    <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    <span>Join Orientation</span>
-                                  </a>
+                                    {isSavingVolunteerNote ? "Saving..." : "Save Suggestion"}
+                                  </button>
                                 </div>
+                              </div>
+                            ) : (
+                              <div className="bg-white p-4 rounded-md border border-brand/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-black block mb-1">
+                                    Telephonic Verification Status:
+                                  </span>
+                                  <p className="text-xs text-black font-medium leading-relaxed">
+                                    Waiting for volunteer suggestion. Assigned volunteer{" "}
+                                    <strong className="text-black font-bold">{selectedApplicant.volunteer_name}</strong>{" "}
+                                    is conducting telephonic verification. Once the suggestion is submitted, the decision options to Move to Phase 2 (Physical Verification) or Reject will appear here.
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingVolunteerId(selectedApplicant.id);
+                                    setVolunteerNoteInput(selectedApplicant.volunteer_suggestion || "");
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-black/5 hover:bg-brand/15 text-black hover:text-black border border-black/15 hover:border-brand/60 rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition"
+                                  title="Enter volunteer feedback manually"
+                                >
+                                  <PencilSquareIcon className="w-3.5 h-3.5 text-black" />
+                                  <span>Record Suggestion</span>
+                                </button>
                               </div>
                             )}
                           </div>
-                        )}
-
-                        {/* Phase 3 Interview Panelists & Google Meet Card */}
-                        {selectedApplicant.status === "video_interview_in_progress" && (() => {
-                          const hasPanelAssigned = Boolean(
-                            selectedApplicant.panel_subadmin_email &&
-                            selectedApplicant.panel_alumni_1_email &&
-                            selectedApplicant.panel_alumni_2_email
-                          );
-                          const isAssignedSubAdmin =
-                            Boolean(currentAdminEmail) &&
-                            String(selectedApplicant.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail;
-                          const panelists = [
-                            {
-                              roleLabel: "Sub-Admin Panelist",
-                              name: selectedApplicant.panel_subadmin_name,
-                              email: selectedApplicant.panel_subadmin_email,
-                              suggestion: selectedApplicant.panel_subadmin_suggestion,
-                            },
-                            {
-                              roleLabel: "Alumni Panelist 1",
-                              name: selectedApplicant.panel_alumni_1_name,
-                              email: selectedApplicant.panel_alumni_1_email,
-                              suggestion: selectedApplicant.panel_alumni_1_suggestion,
-                            },
-                            {
-                              roleLabel: "Alumni Panelist 2",
-                              name: selectedApplicant.panel_alumni_2_name,
-                              email: selectedApplicant.panel_alumni_2_email,
-                              suggestion: selectedApplicant.panel_alumni_2_suggestion,
-                            },
-                          ];
-
-                          return (
-                            <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-4">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <div className="flex items-center gap-2">
-                                  <div className="w-8 h-8 rounded-lg bg-brand/15 text-black flex items-center justify-center border border-brand/60">
-                                    <UserGroupIcon className="w-5 h-5 stroke-[2.2]" />
-                                  </div>
-                                  <div>
-                                    <span className="text-xs font-heading font-bold text-black uppercase tracking-wider block">
-                                      Phase 3 Interview Panel (1 Sub-Admin + 2 Alumni)
-                                    </span>
-                                    <span className="text-[11px] text-black/65">
-                                      {hasPanelAssigned
-                                        ? "3 panelists assigned. Panelists receive the full application and Phase 1 & 2 reports in their portal."
-                                        : "Assign 1 Sub-Admin and 2 Alumni to conduct the Phase 3 Video Call Interview."}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={openAssignPanelistsModal}
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-black hover:bg-black/90 text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
-                                >
-                                  <UserPlusIcon className="w-4 h-4 stroke-[2.2]" />
-                                  <span>{hasPanelAssigned ? "Reassign Panelists" : "Assign Panelists"}</span>
-                                </button>
-                              </div>
-
-                              {hasPanelAssigned && (
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                  {panelists.map((p, idx) => (
-                                    <div key={idx} className="p-3 rounded-md border border-black/15 bg-black/5 space-y-1.5">
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider text-black/65">{p.roleLabel}</span>
-                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.suggestion ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
-                                          {p.suggestion ? "Submitted" : "Pending"}
-                                        </span>
-                                      </div>
-                                      <p className="text-xs font-bold text-black truncate">{p.name}</p>
-                                      <p className="text-[11px] text-black/65 truncate">{p.email}</p>
-                                      {p.suggestion && (
-                                        <p className="mt-1.5 p-2 rounded bg-white border border-black/10 text-xs text-black italic">
-                                          &quot;{p.suggestion}&quot;
-                                        </p>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-black/5 rounded-md border border-black/15">
-                                <div className="min-w-0 flex-1">
-                                  <span className="text-[10px] uppercase font-bold text-black/65 block mb-0.5">
-                                    Google Meet Room URL (Shared with Panelists &amp; Student)
-                                  </span>
-                                  <a
-                                    href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com"}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs font-mono font-bold text-black hover:underline truncate block"
-                                  >
-                                    {selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "Generated automatically when panelists are assigned"}
-                                  </a>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  {(selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const link = selectedApplicant.video_interview_link || selectedApplicant.google_meet_link || "https://meet.google.com";
-                                        navigator.clipboard.writeText(link);
-                                        alert("Google Meet link copied to clipboard!");
-                                      }}
-                                      className="px-3 py-1.5 bg-white hover:bg-black/5 text-black border border-black/15 rounded-lg text-xs font-bold transition cursor-pointer"
-                                    >
-                                      Copy Link
-                                    </button>
-                                  )}
-                                  {isAssignedSubAdmin && (selectedApplicant.video_interview_link || selectedApplicant.google_meet_link) && (
-                                    <a
-                                      href={selectedApplicant.video_interview_link || selectedApplicant.google_meet_link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition cursor-pointer"
-                                    >
-                                      <VideoCameraIcon className="w-3.5 h-3.5 stroke-[2.5]" />
-                                      <span>Join Interview</span>
-                                    </a>
-                                  )}
-                                </div>
-                              </div>
-
-                              {isAssignedSubAdmin && (
-                                <VideoInterviewSuggestion
-                                  key={`${selectedApplicant.id}-panel`}
-                                  id={selectedApplicant.id}
-                                  isPanelist={true}
-                                  label="Your Sub-Admin Panelist Suggestion (with Mic & Transcript)"
-                                  saved={selectedApplicant.panel_subadmin_suggestion || ""}
-                                  onSaved={(suggestion) => {
-                                    const update = (app: any) =>
-                                      app?.id === selectedApplicant.id
-                                        ? { ...app, panel_subadmin_suggestion: suggestion }
-                                        : app;
-                                    setSelectedApplicant(update);
-                                    setApplications((previous) => previous.map(update));
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        })()}
-
-                        {/* Decision Bar */}
-                        <div className="pt-2 border-t border-brand/60 flex flex-col sm:flex-row items-center justify-between gap-3">
-                          <span className="text-xs text-black font-medium">
-                            Admin decision for {phaseTitle}:
-                          </span>
-                          <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
-                            {(() => {
-                              const submittedPanelCount = [
-                                selectedApplicant.panel_subadmin_suggestion,
-                                selectedApplicant.panel_alumni_1_suggestion,
-                                selectedApplicant.panel_alumni_2_suggestion,
-                              ].filter((s) => Boolean(String(s || "").trim())).length;
-                              const isWaitingForPanelists =
-                                selectedApplicant.status === "video_interview_in_progress" && submittedPanelCount < 3;
-
-                              if (isWaitingForPanelists) {
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-brand/15 text-black border border-brand/60 rounded-md text-xs font-bold">
-                                    <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-                                    <span>Waiting for all 3 panelist suggestions ({submittedPanelCount}/3 submitted)</span>
-                                  </span>
-                                );
-                              }
-
-                              return currentAction ? (
-                                <button
-                                  type="button"
-                                  disabled={isAdvancingPhase}
-                                  onClick={handleMoveNextPhase}
-                                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
-                                >
-                                  {isAdvancingPhase ? (
-                                    <>
-                                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                      <span>Advancing...</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <currentAction.icon className="w-4 h-4 text-white stroke-[2.5]" />
-                                      <span>{currentAction.buttonText}</span>
-                                      <ArrowRightIcon className="w-3.5 h-3.5" />
-                                    </>
-                                  )}
-                                </button>
-                              ) : null;
-                            })()}
-
-                            <button
-                              type="button"
-                              onClick={() => setIsRejectModalOpen(true)}
-                              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-brand/15 text-black border border-brand/60 hover:border-brand font-heading font-bold text-xs uppercase tracking-wider rounded-md cursor-pointer"
-                            >
-                              <XCircleIcon className="w-4 h-4 text-black/65" />
-                              <span>Reject</span>
-                            </button>
-                          </div>
                         </div>
-                      </div>
-                    );
-                  }
+                      );
+                    }
 
-                  const isVolunteerAssigned = Boolean(
-                    selectedApplicant.volunteer_name &&
-                    selectedApplicant.volunteer_name.trim() !== "" &&
-                    selectedApplicant.volunteer_name !== "Admin Review"
-                  );
-                  const hasVolunteerFeedback = Boolean(
-                    selectedApplicant.volunteer_suggestion &&
-                    selectedApplicant.volunteer_suggestion.trim() !== "" &&
-                    !selectedApplicant.volunteer_suggestion.startsWith("Application rejected")
-                  );
-
-                  // 1. Fresh Application (Starting state): No volunteer assigned yet.
-                  if (!isVolunteerAssigned && !hasVolunteerFeedback) {
-                    return null;
-                  }
-
-                  // Phase 1: Volunteer Assigned, waiting for suggestion:
-                  if (!hasVolunteerFeedback) {
+                    // Phase 1: Volunteer Suggestion Submitted
                     return (
                       <div className="p-5 rounded-lg border bg-brand/10 border-brand/60">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3299,22 +3400,23 @@ export default function AdminApplicationsScreen() {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
-                                  First Phase: Volunteer Televerification
+                                  First Phase: Volunteer Verification & Remarks
                                 </h4>
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
-                                  <UserIcon className="w-3.5 h-3.5 text-black" />
-                                  Assigned Volunteer: {selectedApplicant.volunteer_name}
-                                </span>
+                                {selectedApplicant.volunteer_name && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
+                                    <UserIcon className="w-3.5 h-3.5" />
+                                    Verified by: {selectedApplicant.volunteer_name}
+                                  </span>
+                                )}
                               </div>
                               <p className="text-xs text-black mt-0.5">
-                                Telephonic verification in progress by assigned volunteer.
+                                Telephonic verification feedback submitted by assigned volunteer.
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand/15 text-black text-[11px] font-bold rounded-lg border border-brand/60">
-                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-                              Waiting for Volunteer Suggestion
+                            <span className="inline-flex items-center gap-1 px-3 py-1 bg-brand/15 text-black text-[11px] font-bold rounded-lg border border-brand/60">
+                              <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Phase 1 Feedback Recorded
                             </span>
                             <button
                               type="button"
@@ -3330,14 +3432,11 @@ export default function AdminApplicationsScreen() {
                         <div className="mt-4">
                           {editingVolunteerId === selectedApplicant.id ? (
                             <div className="space-y-3 bg-white p-4 rounded-md border border-brand/60">
-                              <label className="block text-xs font-bold text-black">
-                                Enter Volunteer Feedback / Suggestion:
-                              </label>
                               <textarea
                                 value={volunteerNoteInput}
                                 onChange={(e) => setVolunteerNoteInput(e.target.value)}
-                                placeholder="Enter volunteer suggestion (e.g., student verified via phone call, genuine financial need, mother is daily wage worker, strongly recommended for support)..."
-                                rows={3}
+                                placeholder="Enter volunteer feedback..."
+                                rows={4}
                                 className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
                               />
                               <div className="flex items-center justify-end gap-2">
@@ -3362,186 +3461,87 @@ export default function AdminApplicationsScreen() {
                               </div>
                             </div>
                           ) : (
-                            <div className="bg-white p-4 rounded-md border border-brand/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-black block mb-1">
-                                  Telephonic Verification Status:
-                                </span>
-                                <p className="text-xs text-black font-medium leading-relaxed">
-                                  Waiting for volunteer suggestion. Assigned volunteer{" "}
-                                  <strong className="text-black font-bold">{selectedApplicant.volunteer_name}</strong>{" "}
-                                  is conducting telephonic verification. Once the suggestion is submitted, the decision options to Move to Phase 2 (Physical Verification) or Reject will appear here.
-                                </p>
+                            /* ================= VOLUNTEER SUGGESTION CARD WITH BOUND ACTIONS ================= */
+                            <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-4">
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
+                                    Volunteer Suggestion / Feedback:
+                                  </span>
+                                  <div className="flex items-center gap-3">
+                                    {selectedApplicant.volunteer_name && (
+                                      <span className="text-[11px] text-black font-medium">
+                                        Verified by Volunteer:{" "}
+                                        <strong className="text-black font-bold">
+                                          {selectedApplicant.volunteer_name}
+                                        </strong>
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingVolunteerId(selectedApplicant.id);
+                                        setVolunteerNoteInput(selectedApplicant.volunteer_suggestion || "");
+                                      }}
+                                      className="text-[11px] text-black/65 hover:text-black font-semibold cursor-pointer underline"
+                                    >
+                                      Edit
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="p-3.5 bg-brand/15 border border-brand/60 rounded-md">
+                                  <p className="text-sm font-bold text-black leading-relaxed italic">
+                                    &quot;{selectedApplicant.volunteer_suggestion}&quot;
+                                  </p>
+                                </div>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingVolunteerId(selectedApplicant.id);
-                                  setVolunteerNoteInput(selectedApplicant.volunteer_suggestion || "");
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-black/5 hover:bg-brand/15 text-black hover:text-black border border-black/15 hover:border-brand/60 rounded-lg text-xs font-semibold shrink-0 cursor-pointer transition"
-                                title="Enter volunteer feedback manually"
-                              >
-                                <PencilSquareIcon className="w-3.5 h-3.5 text-black" />
-                                <span>Record Suggestion</span>
-                              </button>
+
+                              {/* BOUND ACTIONS: Move to Phase 2 (Physical Verification) & Reject */}
+                              <div className="pt-3 border-t border-black/15 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <span className="text-xs text-black/65 font-medium">
+                                  Admin decision for Phase 1:
+                                </span>
+                                <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
+                                  <button
+                                    type="button"
+                                    disabled={isAdvancingPhase || selectedApplicant.status === "rejected"}
+                                    onClick={handleMoveNextPhase}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
+                                    title="Approve televerification and advance applicant to Second Phase: Physical Verification"
+                                  >
+                                    {isAdvancingPhase ? (
+                                      <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        <span>Advancing...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <HomeModernIcon className="w-4 h-4 text-white stroke-[2.5]" />
+                                        <span>Move to Phase 2 (Physical Verification)</span>
+                                        <ArrowRightIcon className="w-3.5 h-3.5" />
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsRejectModalOpen(true)}
+                                    disabled={selectedApplicant.status === "rejected"}
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 font-heading font-bold text-xs uppercase tracking-wider rounded-md border bg-white hover:bg-brand/15 text-black border-brand/60 hover:border-brand cursor-pointer"
+                                    title="Reject application based on televerification"
+                                  >
+                                    <XCircleIcon className="w-4 h-4 text-black/65" />
+                                    <span>Reject</span>
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>
                       </div>
                     );
-                  }
-
-                  // Phase 1: Volunteer Suggestion Submitted
-                  return (
-                    <div className="p-5 rounded-lg border bg-brand/10 border-brand/60">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-heading font-bold text-sm text-black uppercase tracking-wider">
-                                First Phase: Volunteer Verification & Remarks
-                              </h4>
-                              {selectedApplicant.volunteer_name && (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-brand/15 border border-brand/60 text-black text-xs font-bold rounded-lg">
-                                  <UserIcon className="w-3.5 h-3.5" />
-                                  Verified by: {selectedApplicant.volunteer_name}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-black mt-0.5">
-                              Telephonic verification feedback submitted by assigned volunteer.
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-brand/15 text-black text-[11px] font-bold rounded-lg border border-brand/60">
-                            <CheckIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden="true" /> Phase 1 Feedback Recorded
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => openVolunteerAssignment("televerification")}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-brand/15 text-black text-xs font-bold rounded-md border border-brand/60 transition cursor-pointer"
-                          >
-                            <UserPlusIcon className="w-3.5 h-3.5 text-black" />
-                            <span>Reassign Volunteer</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
-                        {editingVolunteerId === selectedApplicant.id ? (
-                          <div className="space-y-3 bg-white p-4 rounded-md border border-brand/60">
-                            <textarea
-                              value={volunteerNoteInput}
-                              onChange={(e) => setVolunteerNoteInput(e.target.value)}
-                              placeholder="Enter volunteer feedback..."
-                              rows={4}
-                              className="w-full text-xs p-3 bg-white border border-black/15 rounded-md focus:outline-none focus:ring-2 focus:ring-brand text-black font-medium"
-                            />
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingVolunteerId(null);
-                                  setVolunteerNoteInput("");
-                                }}
-                                className="px-3 py-1.5 text-xs font-bold text-black hover:bg-black/10 rounded-lg transition cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isSavingVolunteerNote}
-                                onClick={() => handleSaveVolunteerNote(selectedApplicant.id)}
-                                className="px-4 py-1.5 text-xs font-bold text-black bg-brand hover:brightness-95 rounded-lg transition cursor-pointer"
-                              >
-                                {isSavingVolunteerNote ? "Saving..." : "Save Suggestion"}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          /* ================= VOLUNTEER SUGGESTION CARD WITH BOUND ACTIONS ================= */
-                          <div className="bg-white p-4.5 rounded-lg border-2 border-brand/60 space-y-4">
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
-                                  <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
-                                  Volunteer Suggestion / Feedback:
-                                </span>
-                                <div className="flex items-center gap-3">
-                                  {selectedApplicant.volunteer_name && (
-                                    <span className="text-[11px] text-black font-medium">
-                                      Verified by Volunteer:{" "}
-                                      <strong className="text-black font-bold">
-                                        {selectedApplicant.volunteer_name}
-                                      </strong>
-                                    </span>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingVolunteerId(selectedApplicant.id);
-                                      setVolunteerNoteInput(selectedApplicant.volunteer_suggestion || "");
-                                    }}
-                                    className="text-[11px] text-black/65 hover:text-black font-semibold cursor-pointer underline"
-                                  >
-                                    Edit
-                                  </button>
-                                </div>
-                              </div>
-                              <div className="p-3.5 bg-brand/15 border border-brand/60 rounded-md">
-                                <p className="text-sm font-bold text-black leading-relaxed italic">
-                                  &quot;{selectedApplicant.volunteer_suggestion}&quot;
-                                </p>
-                              </div>
-                            </div>
-
-                            {/* BOUND ACTIONS: Move to Phase 2 (Physical Verification) & Reject */}
-                            <div className="pt-3 border-t border-black/15 flex flex-col sm:flex-row items-center justify-between gap-3">
-                              <span className="text-xs text-black/65 font-medium">
-                                Admin decision for Phase 1:
-                              </span>
-                              <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
-                                <button
-                                  type="button"
-                                  disabled={isAdvancingPhase || selectedApplicant.status === "rejected"}
-                                  onClick={handleMoveNextPhase}
-                                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-black hover:bg-black disabled:opacity-50 text-white font-heading font-bold text-xs uppercase tracking-wider rounded-md transition hover:shadow-sm cursor-pointer"
-                                  title="Approve televerification and advance applicant to Second Phase: Physical Verification"
-                                >
-                                  {isAdvancingPhase ? (
-                                    <>
-                                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                      <span>Advancing...</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <HomeModernIcon className="w-4 h-4 text-white stroke-[2.5]" />
-                                      <span>Move to Phase 2 (Physical Verification)</span>
-                                      <ArrowRightIcon className="w-3.5 h-3.5" />
-                                    </>
-                                  )}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => setIsRejectModalOpen(true)}
-                                  disabled={selectedApplicant.status === "rejected"}
-                                  className="inline-flex items-center gap-2 px-4 py-2.5 font-heading font-bold text-xs uppercase tracking-wider rounded-md border bg-white hover:bg-brand/15 text-black border-brand/60 hover:border-brand cursor-pointer"
-                                  title="Reject application based on televerification"
-                                >
-                                  <XCircleIcon className="w-4 h-4 text-black/65" />
-                                  <span>Reject</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
+                  })()}
                 </div>
 
 
@@ -4036,11 +4036,10 @@ export default function AdminApplicationsScreen() {
                     <button
                       type="button"
                       onClick={() => setOnlyMyPanelTasks((v) => !v)}
-                      className={`px-3 py-2.5 rounded-md text-xs font-bold border transition cursor-pointer ${
-                        onlyMyPanelTasks
+                      className={`px-3 py-2.5 rounded-md text-xs font-bold border transition cursor-pointer ${onlyMyPanelTasks
                           ? "bg-black text-white border-black"
                           : "bg-brand/15 text-black border-brand/60 hover:bg-brand/25"
-                      }`}
+                        }`}
                     >
                       My Panelist Interviews ({applications.filter((a) => String(a.panel_subadmin_email || "").trim().toLowerCase() === currentAdminEmail).length})
                     </button>
@@ -4528,27 +4527,24 @@ export default function AdminApplicationsScreen() {
                       <button
                         type="button"
                         onClick={() => setVolunteerRoleFilter("all")}
-                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                          volunteerRoleFilter === "all" ? "bg-white text-black " : "hover:text-black"
-                        }`}
+                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${volunteerRoleFilter === "all" ? "bg-white text-black " : "hover:text-black"
+                          }`}
                       >
                         All
                       </button>
                       <button
                         type="button"
                         onClick={() => setVolunteerRoleFilter("alumni")}
-                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                          volunteerRoleFilter === "alumni" ? "bg-white text-black " : "hover:text-black"
-                        }`}
+                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${volunteerRoleFilter === "alumni" ? "bg-white text-black " : "hover:text-black"
+                          }`}
                       >
                         Alumni
                       </button>
                       <button
                         type="button"
                         onClick={() => setVolunteerRoleFilter("student")}
-                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                          volunteerRoleFilter === "student" ? "bg-white text-black " : "hover:text-black"
-                        }`}
+                        className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${volunteerRoleFilter === "student" ? "bg-white text-black " : "hover:text-black"
+                          }`}
                       >
                         Student
                       </button>
@@ -4591,20 +4587,18 @@ export default function AdminApplicationsScreen() {
                         <div
                           key={vol.id}
                           onClick={() => setSelectedVolunteerId(String(vol.id))}
-                          className={`p-3.5 rounded-lg border-2 transition cursor-pointer flex flex-col justify-between gap-3 ${
-                            isSelected
+                          className={`p-3.5 rounded-lg border-2 transition cursor-pointer flex flex-col justify-between gap-3 ${isSelected
                               ? "bg-brand/15 border-brand ring-2 ring-brand/30"
                               : "bg-white border-black/15 hover:border-black/15 hover:bg-black/5"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-9 h-9 rounded-md flex items-center justify-center font-heading font-bold text-xs ${
-                                  isAlumni
+                                className={`w-9 h-9 rounded-md flex items-center justify-center font-heading font-bold text-xs ${isAlumni
                                     ? "bg-brand/15 text-black border border-brand/60"
                                     : "bg-brand/15 text-black border border-brand/60"
-                                }`}
+                                  }`}
                               >
                                 {vol.name?.substring(0, 2).toUpperCase()}
                               </div>
@@ -4614,11 +4608,10 @@ export default function AdminApplicationsScreen() {
                                     {vol.name}
                                   </span>
                                   <span
-                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                                      isAlumni
+                                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${isAlumni
                                         ? "bg-brand/15 text-black border border-brand/60"
                                         : "bg-brand/15 text-black border border-brand/60"
-                                    }`}
+                                      }`}
                                   >
                                     {isAlumni ? "Alumni" : "Student"}
                                   </span>
@@ -4632,11 +4625,10 @@ export default function AdminApplicationsScreen() {
                             </div>
 
                             <div
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition shrink-0 ${
-                                isSelected
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition shrink-0 ${isSelected
                                   ? "border-brand bg-brand text-black"
                                   : "border-black/15 bg-white"
-                              }`}
+                                }`}
                             >
                               {isSelected && <span className="block w-2 h-2 rounded-full bg-white" />}
                             </div>
@@ -4646,15 +4638,14 @@ export default function AdminApplicationsScreen() {
                             {assignVolunteerPhase === "physical" && match && (
                               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                                 <span
-                                  className={`font-bold px-2 py-0.5 rounded-md border ${
-                                    match.tone === "exact"
+                                  className={`font-bold px-2 py-0.5 rounded-md border ${match.tone === "exact"
                                       ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                                       : match.tone === "district"
-                                      ? "bg-brand/20 text-black border-brand"
-                                      : match.tone === "available"
-                                      ? "bg-black/5 text-black border-black/15"
-                                      : "bg-rose-50 text-rose-700 border-rose-200"
-                                  }`}
+                                        ? "bg-brand/20 text-black border-brand"
+                                        : match.tone === "available"
+                                          ? "bg-black/5 text-black border-black/15"
+                                          : "bg-rose-50 text-rose-700 border-rose-200"
+                                    }`}
                                 >
                                   {match.label}
                                 </span>
@@ -4860,7 +4851,7 @@ export default function AdminApplicationsScreen() {
               </div>
 
               <label className="block text-xs font-bold uppercase tracking-wider text-black">
-                Admission / Allotment Document (PDF or Image, stored in AWS S3) *
+                Admission / Allotment Document *
                 <input
                   type="file"
                   accept=".pdf,image/*"
@@ -5213,11 +5204,10 @@ export default function AdminApplicationsScreen() {
                           key={vol.id || clean}
                           type="button"
                           onClick={() => togglePanelAlumni(clean)}
-                          className={`text-left p-3 rounded-lg border transition cursor-pointer ${
-                            isSelected
+                          className={`text-left p-3 rounded-lg border transition cursor-pointer ${isSelected
                               ? "border-black bg-brand/20"
                               : "border-black/15 bg-white hover:bg-black/5"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-black truncate">{vol.name || clean}</span>
