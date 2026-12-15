@@ -403,6 +403,7 @@ export const adminApi = {
       currentYear?: string;
       closingRemarks?: string;
       admissionDocument: string;
+      admissionDocumentName?: string;
     }
   ): Promise<ApiResponse> => {
     return callApi(() => apiClient.post(`/admin/applications/${id}/admit-close`, payload));

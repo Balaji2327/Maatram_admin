@@ -1348,6 +1348,7 @@ export default function AdminApplicationsScreen() {
         currentYear: admitForm.currentYear.trim() || "1st Year",
         closingRemarks: admitForm.closingRemarks.trim(),
         admissionDocument: admitForm.admissionDocument,
+        admissionDocumentName: admitForm.admissionDocumentName,
       });
 
       if (res.success) {
@@ -2341,7 +2342,9 @@ export default function AdminApplicationsScreen() {
                                 <div className="bg-black/5 rounded-md p-2.5 flex items-center justify-between gap-2">
                                   <div>
                                     <span className="block text-[10px] font-bold uppercase tracking-wider text-black/60">Admission Document</span>
-                                    <span className="font-semibold text-black">Stored in S3</span>
+                                    <span className="block font-semibold text-black truncate max-w-[180px]" title={selectedApplicant.admission_document_name || selectedApplicant.admission_document_key || "Admission Document"}>
+                                    {selectedApplicant.admission_document_name || selectedApplicant.admission_document_key?.split("/").pop() || selectedApplicant.admission_document_url?.split("/").pop() || "Admission Document"}
+                                  </span>
                                   </div>
                                   <button
                                     type="button"
@@ -3638,22 +3641,30 @@ export default function AdminApplicationsScreen() {
                     return (
                       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t-2 border-black/15 print:hidden">
                         <div className="text-xs text-black/65">
-                          {!isVolunteerAssigned && !hasVolunteerFeedback && (
+                          {selectedApplicant.status === "selected" ? (
                             <span className="font-semibold text-black">
-                              Applicant Review: Review the complete application details above and assign a volunteer for televerification or reject.
+                              Application closed &amp; admission confirmed for the Maatram Community.
                             </span>
-                          )}
-                          {isVolunteerAssigned && !hasVolunteerFeedback && (
-                            <span className="font-semibold text-black flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-                              Waiting for volunteer suggestion from <strong className="text-black">{selectedApplicant.volunteer_name}</strong>
-                            </span>
-                          )}
-                          {hasVolunteerFeedback && (
-                            <span className="font-semibold text-black flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-black" />
-                              Volunteer suggestion recorded — choose next action below:
-                            </span>
+                          ) : (
+                            <>
+                              {!isVolunteerAssigned && !hasVolunteerFeedback && (
+                                <span className="font-semibold text-black">
+                                  Applicant Review: Review the complete application details above and assign a volunteer for televerification or reject.
+                                </span>
+                              )}
+                              {isVolunteerAssigned && !hasVolunteerFeedback && (
+                                <span className="font-semibold text-black flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+                                  Waiting for volunteer suggestion from <strong className="text-black">{selectedApplicant.volunteer_name}</strong>
+                                </span>
+                              )}
+                              {hasVolunteerFeedback && (
+                                <span className="font-semibold text-black flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-black" />
+                                  Volunteer suggestion recorded — choose next action below:
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
 
