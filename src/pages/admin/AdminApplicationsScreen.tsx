@@ -893,7 +893,7 @@ export default function AdminApplicationsScreen() {
 
     setIsAssigningVolunteer(true);
     try {
-      const volAffiliation = vol.company || vol.college || (vol.role === "alumni" ? "Maatram Alumni Network" : "Maatram Scholar");
+      const volAffiliation = vol.company || vol.college || (vol.role === "alumni" ? "Maatram Alumni Network" : "Maatram Student");
       const volRole = vol.role === "alumni" ? "Alumni Volunteer" : "Student Volunteer";
 
       const selectedEv = selectedEvent;
