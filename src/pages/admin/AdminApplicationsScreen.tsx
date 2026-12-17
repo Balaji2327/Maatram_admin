@@ -1622,6 +1622,7 @@ export default function AdminApplicationsScreen() {
         "12th Percentage": a.Twelfth_percentage || a.TwelfthPercentage || "",
         "12th Subject Marks": TwelfthSubjectsSummary,
         "First Generation Graduate": a.first_graduate ? "Yes" : "No",
+        "7.5% Eligibility Criteria": a.seven_point_five_eligible ? "Yes" : "No",
         "Preferred Degree": a.preferred_degree || "",
         "Preferred Course (1st)": a.preferred_branch || (Array.isArray(a.preferred_courses) ? a.preferred_courses[0] : ""),
         "Preferred Course (2nd)": a.secondBranch || (Array.isArray(a.preferred_courses) ? a.preferred_courses[1] : ""),
@@ -4141,7 +4142,7 @@ export default function AdminApplicationsScreen() {
                                 {app.full_name || "Untitled Applicant"}
                               </p>
                               <p className="text-[11px] text-black/65">
-                                {app.gender || "Gender not specified"} • {app.first_graduate ? "First Graduate" : "Non-FG"}
+                                {app.gender || "Gender not specified"} • {app.first_graduate ? "First Graduate" : "Non-FG"}{app.seven_point_five_eligible ? " • 7.5% Eligible" : ""}
                               </p>
                             </td>
 
