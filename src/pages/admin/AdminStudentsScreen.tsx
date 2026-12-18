@@ -18,6 +18,8 @@ import {
   PencilSquareIcon,
   PlusIcon,
   TrashIcon,
+  BuildingLibraryIcon,
+  ArrowLeftIcon,
 } from "@heroicons/react/24/outline";
 import { getAdminToken, adminApi, getAdminCachedData, setAdminCachedData, subscribeToAdminCache } from "../../lib/api";
 import AdminSidebar from "../../components/AdminSidebar";
@@ -84,6 +86,15 @@ export default function AdminStudentsScreen() {
   const [isSavingAcademics, setIsSavingAcademics] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
 
+  // College-wise Grid & Alumni Anchor State
+  const [selectedCollege, setSelectedCollege] = useState<string | null>(null);
+  const [selectedCollegeYear, setSelectedCollegeYear] = useState<string>("All Years");
+  const [anchorRequests, setAnchorRequests] = useState<any[]>([]);
+  const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [isAssignAnchorModalOpen, setIsAssignAnchorModalOpen] = useState(false);
+  const [modalSelectedAnchorId, setModalSelectedAnchorId] = useState<string>("");
+  const [modalAssignYear, setModalAssignYear] = useState<string>("1st Year");
+
   useEffect(() => {
     const cachedStudents = getAdminCachedData<StudentItem[]>("students");
     if (cachedStudents) setStudents(cachedStudents);
@@ -106,12 +117,24 @@ export default function AdminStudentsScreen() {
     }
   };
 
+  const fetchAnchorData = async () => {
+    try {
+      const res = await adminApi.getAnchorRequests();
+      if (res && res.success && res.data) {
+        setAnchorRequests(res.data.requests || []);
+      }
+    } catch (err) {
+      console.error("Error fetching anchor data:", err);
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = subscribeToAdminCache("students", () => {
       const cached = getAdminCachedData<StudentItem[]>("students");
       if (cached) setStudents(cached);
     });
     fetchStudents();
+    fetchAnchorData();
     return unsubscribe;
   }, []);
 
@@ -214,10 +237,61 @@ export default function AdminStudentsScreen() {
     setSubjectForm({});
   };
 
-  const filteredStudents = useMemo(() => {
-    if (!searchTerm.trim()) return students;
+  const collegeGroups = useMemo(() => {
+    const map = new Map<string, StudentItem[]>();
+    students.forEach((s) => {
+      const col = (s.college || "Unassigned College").trim() || "Unassigned College";
+      if (!map.has(col)) map.set(col, []);
+      map.get(col)!.push(s);
+    });
+    return Array.from(map.entries())
+      .map(([college, list]) => {
+        const anchors = anchorRequests.filter(
+          (r) =>
+            r.status === "assigned" &&
+            String(r.assigned_college || "").trim().toLowerCase() === college.toLowerCase()
+        );
+        return { college, students: list, anchors };
+      })
+      .sort((a, b) => b.students.length - a.students.length || a.college.localeCompare(b.college));
+  }, [students, anchorRequests]);
+
+  const filteredCollegeGroups = useMemo(() => {
+    if (!searchTerm.trim() || selectedCollege) return collegeGroups;
     const q = searchTerm.toLowerCase();
-    return students.filter(
+    return collegeGroups.filter(
+      (g) =>
+        g.college.toLowerCase().includes(q) ||
+        g.anchors.some((a) => a.alumni_name?.toLowerCase().includes(q) || a.assigned_year?.toLowerCase().includes(q)) ||
+        g.students.some((s) => s.full_name?.toLowerCase().includes(q) || s.degree?.toLowerCase().includes(q))
+    );
+  }, [collegeGroups, searchTerm, selectedCollege]);
+
+  const normalizeYearKey = (yr?: string) => {
+    const raw = String(yr || "").trim().toLowerCase();
+    if (!raw || raw === "all" || raw === "all years") return "";
+    const digit = raw.match(/\d+/)?.[0];
+    if (digit) return digit;
+    if (raw.includes("first")) return "1";
+    if (raw.includes("second")) return "2";
+    if (raw.includes("third")) return "3";
+    if (raw.includes("fourth")) return "4";
+    return raw;
+  };
+
+  const filteredStudents = useMemo(() => {
+    let base = selectedCollege
+      ? students.filter(
+          (s) => ((s.college || "Unassigned College").trim() || "Unassigned College") === selectedCollege
+        )
+      : students;
+    const yearKey = normalizeYearKey(selectedCollegeYear);
+    if (selectedCollege && yearKey) {
+      base = base.filter((s) => normalizeYearKey(s.year) === yearKey);
+    }
+    if (!searchTerm.trim()) return base;
+    const q = searchTerm.toLowerCase();
+    return base.filter(
       (s) =>
         s.full_name?.toLowerCase().includes(q) ||
         s.email?.toLowerCase().includes(q) ||
@@ -226,7 +300,34 @@ export default function AdminStudentsScreen() {
         s.degree?.toLowerCase().includes(q) ||
         s.district?.toLowerCase().includes(q)
     );
-  }, [students, searchTerm]);
+  }, [students, searchTerm, selectedCollege, selectedCollegeYear]);
+
+  const handleAssignCollege = async (reqId: string, collegeName: string, yearName = "All Years") => {
+    if (!collegeName.trim()) {
+      setToastMessage("Please select a college to assign.");
+      setTimeout(() => setToastMessage(""), 3000);
+      return;
+    }
+    setAssigningId(reqId);
+    try {
+      const res = await adminApi.assignAnchorCollege(reqId, {
+        assigned_college: collegeName.trim(),
+        assigned_year: yearName,
+        action: "assign",
+      });
+      if (res.success) {
+        setToastMessage(`Assigned ${collegeName.trim()} (${yearName}) to anchor.`);
+        setTimeout(() => setToastMessage(""), 3500);
+        setIsAssignAnchorModalOpen(false);
+        setModalSelectedAnchorId("");
+        await fetchAnchorData();
+      } else {
+        setToastMessage(res.message || "Failed to assign college.");
+      }
+    } finally {
+      setAssigningId(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white text-black font-primary flex">
@@ -243,29 +344,163 @@ export default function AdminStudentsScreen() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className="font-heading font-bold text-2xl sm:text-3xl text-black tracking-tight">
-                Students Directory
+                {selectedCollege ? selectedCollege : "Students Directory (College-Wise)"}
               </h1>
               <p className="font-primary text-xs sm:text-sm text-black mt-1">
-                Directory of currently supported students registered with authentication credentials.
+                {selectedCollege
+                  ? `Viewing ${filteredStudents.length} scholar(s) enrolled in ${selectedCollege}.`
+                  : "Select a college card to inspect its students and assigned Alumni Anchor."}
               </p>
             </div>
           </div>
 
-          {/* Search & Filter Bar */}
-          <div className="bg-white border border-black/15 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="relative w-full sm:w-96">
-              <MagnifyingGlassIcon className="w-4 h-4 text-black/65 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search students by name, reg no, college or branch..."
-                className="w-full pl-9 pr-3.5 py-2 text-xs rounded-md border border-black/15 bg-black/5 text-black placeholder:text-black/65 focus:outline-none focus:border-brand focus:bg-white transition"
-              />
-            </div>
-          </div>
+          {!selectedCollege ? (
+            <>
+              {/* Search & Filter Bar for Colleges */}
+              <div className="bg-white border border-black/15 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="relative w-full sm:w-96">
+                  <MagnifyingGlassIcon className="w-4 h-4 text-black/65 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search college, anchor, or student..."
+                    className="w-full pl-9 pr-3.5 py-2 text-xs rounded-md border border-black/15 bg-black/5 text-black placeholder:text-black/65 focus:outline-none focus:border-brand focus:bg-white transition"
+                  />
+                </div>
+                <span className="text-xs font-semibold text-black/65">
+                  {filteredCollegeGroups.length} Colleges • {students.length} Total Students
+                </span>
+              </div>
 
-          {/* Student Table (Full width responsive layout without side-scrolling) */}
+              {/* College Grid */}
+              {filteredCollegeGroups.length === 0 ? (
+                <div className="bg-white border border-black/15 rounded-xl py-16 text-center text-black/65">
+                  <BuildingLibraryIcon className="w-10 h-10 mx-auto mb-2 stroke-1" />
+                  <p className="text-sm font-semibold text-black">No Colleges Found</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filteredCollegeGroups.map((group) => (
+                    <button
+                      key={group.college}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCollege(group.college);
+                        setSelectedCollegeYear("All Years");
+                        setSearchTerm("");
+                      }}
+                      className="text-left bg-white border border-black/15 hover:border-brand rounded-xl p-5 space-y-4 transition cursor-pointer group flex flex-col justify-between"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-brand/15 border border-brand/50 flex items-center justify-center shrink-0">
+                            <BuildingLibraryIcon className="w-5 h-5 text-black" />
+                          </div>
+                          <span className="px-2.5 py-1 rounded-full bg-black/5 border border-black/15 text-[11px] font-heading font-bold text-black">
+                            {group.students.length} Student{group.students.length === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                        <h3 className="font-heading font-bold text-base text-black group-hover:text-black leading-snug">
+                          {group.college}
+                        </h3>
+                        <div className="text-xs text-black/65 space-y-1">
+                          {group.anchors.length > 0 ? (
+                            group.anchors.map((a: any) => (
+                              <p key={a.id}>
+                                <span className="font-semibold text-black">{a.assigned_year || "All Years"}:</span>{" "}
+                                {a.alumni_name}
+                              </p>
+                            ))
+                          ) : (
+                            <p>No anchor assigned yet</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="pt-3 border-t border-black/10 flex items-center justify-between text-xs font-heading font-bold text-black">
+                        <span>View Students</span>
+                        <span className="group-hover:translate-x-0.5 transition">→</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Back + Search + Year Filter + Assign Anchor Toolbar */}
+              <div className="bg-white border border-black/15 rounded-xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCollege(null);
+                      setSelectedCollegeYear("All Years");
+                      setSearchTerm("");
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-black/15 bg-black/5 hover:bg-black/10 text-xs font-heading font-bold text-black cursor-pointer shrink-0 transition"
+                  >
+                    <ArrowLeftIcon className="w-3.5 h-3.5" />
+                    <span>All Colleges</span>
+                  </button>
+                  <div className="relative flex-1 max-w-md">
+                    <MagnifyingGlassIcon className="w-4 h-4 text-black/65 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Search students in this college..."
+                      className="w-full h-9 pl-9 pr-3.5 text-xs rounded-lg border border-black/15 bg-black/5 text-black placeholder:text-black/65 focus:outline-none focus:border-brand focus:bg-white transition"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <select
+                    value={selectedCollegeYear}
+                    onChange={(e) => setSelectedCollegeYear(e.target.value)}
+                    aria-label="Filter by student year"
+                    className="h-9 bg-black/5 border border-black/15 rounded-lg px-3 text-xs font-heading font-bold text-black focus:outline-none focus:border-brand focus:bg-white cursor-pointer transition"
+                  >
+                    {["All Years", "1st Year", "2nd Year", "3rd Year", "4th Year"].map((yr) => (
+                      <option key={yr} value={yr}>{yr}</option>
+                    ))}
+                  </select>
+                  {anchorRequests
+                    .filter(
+                      (r) =>
+                        r.status === "assigned" &&
+                        String(r.assigned_college || "").trim().toLowerCase() === selectedCollege.toLowerCase()
+                    )
+                    .map((a: any) => (
+                      <span
+                        key={a.id}
+                        className="h-9 inline-flex items-center px-3 rounded-lg bg-brand/15 border border-brand/60 text-xs font-heading font-bold text-black"
+                      >
+                        {a.assigned_year || "All Years"}: {a.alumni_name}
+                      </span>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalSelectedAnchorId("");
+                      setModalAssignYear(selectedCollegeYear === "All Years" ? "1st Year" : selectedCollegeYear);
+                      setIsAssignAnchorModalOpen(true);
+                    }}
+                    className="h-9 inline-flex items-center px-4 rounded-lg bg-black text-brand text-xs font-heading font-bold cursor-pointer hover:bg-black/90 transition"
+                  >
+                    Assign Anchor
+                  </button>
+                </div>
+              </div>
+
+              {toastMessage && (
+                <div className="p-3 rounded-lg bg-brand/15 border border-brand text-xs font-bold text-black">
+                  {toastMessage}
+                </div>
+              )}
+
+              {/* Student Table (Full width responsive layout without side-scrolling) */}
           <div className="bg-white border border-black/15 rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -353,6 +588,8 @@ export default function AdminStudentsScreen() {
               </tbody>
             </table>
           </div>
+            </>
+          )}
         </main>
       </div>
 
@@ -461,147 +698,10 @@ export default function AdminStudentsScreen() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubjectForm({
-                          id: `sub-${Date.now()}`,
-                          code: "",
-                          name: "",
-                          credits: 4,
-                          internal1: "",
-                          internal2: "",
-                          modelExam: "",
-                          attendance: "95%",
-                          semesterExam: "",
-                          status: "In Progress",
-                        });
-                        setIsEditingSubject(true);
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md font-heading font-bold text-xs text-black bg-white border border-black/15 hover:border-brand/60 hover:bg-black/5 cursor-pointer"
-                    >
-                      <PlusIcon className="w-3.5 h-3.5" />
-                      <span>Add Course</span>
-                    </button>
-                  </div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-white border border-black/15 text-black/70">
+                    Read-Only Student Record
+                  </span>
                 </div>
-
-                {/* Edit / Add Course Form (when triggered) */}
-                {isEditingSubject && (
-                  <form onSubmit={handleSaveSubjectForm} className="p-4 bg-black/5 border border-brand/60 rounded-lg space-y-3 animate-in fade-in">
-                    <div className="flex items-center justify-between pb-2 border-b border-black/15">
-                      <span className="font-heading font-bold text-xs text-black">
-                        {subjectForm.id?.startsWith("sub-") ? "Add Course Marks" : "Edit Course Marks"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingSubject(false)}
-                        className="text-black/65 hover:text-black text-xs font-bold"
-                      >
-                        <XMarkIcon className="inline-block h-[1em] w-[1em] align-[-0.125em]" aria-hidden={false} role="img" aria-label="Close" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-black mb-0.5">Subject Code</label>
-                        <input
-                          type="text"
-                          required
-                          value={subjectForm.code || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, code: e.target.value })}
-                          placeholder="e.g. CS3351"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-black font-mono uppercase"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold text-black mb-0.5">Course Name</label>
-                        <input
-                          type="text"
-                          required
-                          value={subjectForm.name || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, name: e.target.value })}
-                          placeholder="e.g. Data Structures & Algorithms"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-black"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2">
-                      <div>
-                        <label className="block text-[10px] font-bold text-black mb-0.5">CAT 1 (/25)</label>
-                        <input
-                          type="text"
-                          value={subjectForm.internal1 || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, internal1: e.target.value })}
-                          placeholder="23/25"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-center font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-black mb-0.5">CAT 2 (/25)</label>
-                        <input
-                          type="text"
-                          value={subjectForm.internal2 || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, internal2: e.target.value })}
-                          placeholder="24/25"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-center font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-black mb-0.5">Model / CAT 3 (/50)</label>
-                        <input
-                          type="text"
-                          value={subjectForm.modelExam || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, modelExam: e.target.value })}
-                          placeholder="46/50"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-center font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-black mb-0.5">End-Sem Grade</label>
-                        <input
-                          type="text"
-                          value={subjectForm.semesterExam || ""}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, semesterExam: e.target.value })}
-                          placeholder="O (94)"
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-center"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-black mb-0.5">Status</label>
-                        <select
-                          value={subjectForm.status || "In Progress"}
-                          onChange={(e) => setSubjectForm({ ...subjectForm, status: e.target.value as any })}
-                          className="w-full p-2 bg-white border border-black/15 rounded-lg text-black font-bold"
-                        >
-                          <option value="Cleared">Cleared (Passed)</option>
-                          <option value="In Progress">In Progress (Ongoing)</option>
-                          <option value="Arrear">Arrear (Need Reappearance)</option>
-                        </select>
-                      </div>
-                      <div className="flex items-end justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingSubject(false)}
-                          className="px-3 py-2 rounded-lg text-xs font-bold text-black hover:bg-black/10 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-4 py-2 bg-brand hover:brightness-95 text-black font-heading font-bold text-xs rounded-lg cursor-pointer border border-brand"
-                        >
-                          Save Course
-                        </button>
-                      </div>
-                    </div>
-                  </form>
-                )}
 
                 {/* Marks Details Table */}
                 <div className="border border-black/15 rounded-lg overflow-hidden bg-white">
@@ -615,13 +715,12 @@ export default function AdminStudentsScreen() {
                         <th className="py-2.5 px-3 font-bold text-center">Model Exam</th>
                         <th className="py-2.5 px-3 font-bold text-center">End Sem</th>
                         <th className="py-2.5 px-3 font-bold text-center">Status</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/15">
                       {((adminAcademicRecords.find((r) => r.sem === selectedAdminSem)?.subjects) || []).length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="py-8 text-center text-black/65">
+                          <td colSpan={7} className="py-8 text-center text-black/65">
                             No subject marks recorded for Semester {selectedAdminSem} yet.
                           </td>
                         </tr>
@@ -647,49 +746,11 @@ export default function AdminStudentsScreen() {
                                 {sub.status}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSubjectForm(sub);
-                                    setIsEditingSubject(true);
-                                  }}
-                                  className="p-1 text-black/65 hover:text-black hover:bg-black/5 rounded cursor-pointer"
-                                  title="Edit Marks"
-                                >
-                                  <PencilSquareIcon className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSubjectDelete(sub.id)}
-                                  className="p-1 text-black/65 hover:text-black hover:bg-brand/15 rounded cursor-pointer"
-                                  title="Delete Course"
-                                >
-                                  <TrashIcon className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
                           </tr>
                         ))
                       )}
                     </tbody>
                   </table>
-                </div>
-
-                {/* Save Academic Changes directly to Supabase */}
-                <div className="flex items-center justify-between pt-3 border-t border-black/15">
-                  <span className="text-[11px] text-black/65">
-                    Changes will be saved directly to student's database record.
-                  </span>
-                  <button
-                    type="button"
-                    disabled={isSavingAcademics}
-                    onClick={handleSaveAcademicChanges}
-                    className="px-5 py-2.5 bg-brand hover:brightness-95 text-black font-heading font-bold text-xs rounded-md border border-brand transition cursor-pointer disabled:opacity-50"
-                  >
-                    {isSavingAcademics ? "Saving Changes to Database..." : "Save Academic Records"}
-                  </button>
                 </div>
               </div>
             ) : (
@@ -703,6 +764,118 @@ export default function AdminStudentsScreen() {
                 className="px-5 py-2 text-xs font-semibold rounded-md bg-black text-white hover:bg-black transition cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Anchor Modal */}
+      {isAssignAnchorModalOpen && selectedCollege && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setIsAssignAnchorModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl max-w-lg w-full p-6 shadow-sm space-y-5 border border-black/15"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-black/15">
+              <div>
+                <h3 className="font-heading font-bold text-base text-black">Assign Anchor</h3>
+                <p className="text-xs text-black/65 mt-0.5">{selectedCollege}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAssignAnchorModalOpen(false)}
+                className="p-1.5 rounded-md text-black/65 hover:text-black hover:bg-black/5 cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div>
+                <label className="block font-heading font-bold text-black mb-1">Student Year</label>
+                <select
+                  value={modalAssignYear}
+                  onChange={(e) => setModalAssignYear(e.target.value)}
+                  className="w-full bg-black/5 border border-black/15 rounded-md px-3 py-2 font-semibold text-black"
+                >
+                  {["1st Year", "2nd Year", "3rd Year", "4th Year"].map((yr) => (
+                    <option key={yr} value={yr}>{yr}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-heading font-bold text-black">
+                  Select Registered Alumni Anchor ({anchorRequests.length})
+                </label>
+                {anchorRequests.length === 0 ? (
+                  <p className="p-4 rounded-lg bg-black/5 border border-black/10 text-black/65 text-center">
+                    No alumni have registered as Anchor yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {anchorRequests.map((reqItem) => {
+                      const isPicked = modalSelectedAnchorId === reqItem.id;
+                      return (
+                        <button
+                          key={reqItem.id}
+                          type="button"
+                          onClick={() => setModalSelectedAnchorId(reqItem.id)}
+                          className={`w-full text-left p-3 rounded-lg border transition cursor-pointer flex items-center justify-between gap-3 ${
+                            isPicked
+                              ? "bg-brand/15 border-brand"
+                              : "bg-white border-black/15 hover:bg-black/[0.02]"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-heading font-bold text-sm text-black truncate">
+                              {reqItem.alumni_name}
+                            </p>
+                            <p className="text-[11px] font-mono text-black/65 truncate">{reqItem.alumni_email}</p>
+                            {(reqItem.alumni_batch || reqItem.alumni_company) && (
+                              <p className="text-[11px] text-black/65 mt-0.5">
+                                {[reqItem.alumni_batch && `Batch ${reqItem.alumni_batch}`, reqItem.alumni_company]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`text-[10px] font-heading font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                              reqItem.status === "assigned" ? "bg-brand text-black" : "bg-black/10 text-black"
+                            }`}
+                          >
+                            {reqItem.status === "assigned"
+                              ? `${reqItem.assigned_college} (${reqItem.assigned_year || "All"})`
+                              : reqItem.status}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-black/15">
+              <button
+                type="button"
+                onClick={() => setIsAssignAnchorModalOpen(false)}
+                className="px-4 py-2 text-xs font-heading font-bold rounded-md border border-black/15 bg-white hover:bg-black/5 text-black cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!modalSelectedAnchorId || assigningId === modalSelectedAnchorId}
+                onClick={() => handleAssignCollege(modalSelectedAnchorId, selectedCollege, modalAssignYear)}
+                className="px-4 py-2 text-xs font-heading font-bold rounded-md bg-brand hover:brightness-95 text-black border border-brand cursor-pointer disabled:opacity-50"
+              >
+                {assigningId ? "Assigning..." : "Assign Anchor"}
               </button>
             </div>
           </div>

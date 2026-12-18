@@ -581,6 +581,18 @@ export const adminApi = {
     return callApi(() => apiClient.post(`/admin/students/${encodeURIComponent(email)}/academics`, payload));
   },
 
+  // Alumni Anchor & College Mentorship
+  getAnchorRequests: async (): Promise<ApiResponse> => {
+    return callApi(() => apiClient.get("/admin/anchors/requests"));
+  },
+
+  assignAnchorCollege: async (
+    id: string,
+    payload: { assigned_college?: string; assigned_year?: string; action?: "assign" | "reject" }
+  ): Promise<ApiResponse> => {
+    return callApi(() => apiClient.patch(`/admin/anchors/requests/${encodeURIComponent(id)}/assign`, payload));
+  },
+
   // Alumni Directory
   getAlumni: async (): Promise<ApiResponse> => {
     return callApi(() => apiClient.get("/admin/alumni"));

@@ -363,7 +363,8 @@ export default function AdminApplicationsScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [districtFilter, setDistrictFilter] = useState("all");
-  const [sortBy, setSortBy] = useState<"newest" | "cutoff" | "name">("newest");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"priority" | "newest" | "cutoff" | "name">("priority");
   const [activeTab, setActiveTab] = useState<AdminTab>("applications");
 
   // Detail View state (Full-Page Document View)
@@ -751,6 +752,11 @@ export default function AdminApplicationsScreen() {
       );
     }
 
+    // Priority Recommendation filter
+    if (priorityFilter !== "all") {
+      result = result.filter((a) => a.priority_tier === priorityFilter);
+    }
+
     // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -767,9 +773,18 @@ export default function AdminApplicationsScreen() {
 
     // Sorting
     result.sort((a, b) => {
+      if (sortBy === "priority") {
+        const rankA = Number(a.priority_rank ?? 9);
+        const rankB = Number(b.priority_rank ?? 9);
+        if (rankA !== rankB) return rankA - rankB;
+        const scoreA = Number(a.priority_score ?? 0);
+        const scoreB = Number(b.priority_score ?? 0);
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
       if (sortBy === "cutoff") {
-        const cutoffA = parseFloat(a.Twelfth_cutoff) || 0;
-        const cutoffB = parseFloat(b.Twelfth_cutoff) || 0;
+        const cutoffA = parseFloat(a.twelfth_cutoff ?? a.engineering_cutoff ?? a.paramedical_cutoff ?? a.Twelfth_cutoff) || 0;
+        const cutoffB = parseFloat(b.twelfth_cutoff ?? b.engineering_cutoff ?? b.paramedical_cutoff ?? b.Twelfth_cutoff) || 0;
         return cutoffB - cutoffA;
       }
       if (sortBy === "name") {
@@ -780,7 +795,7 @@ export default function AdminApplicationsScreen() {
     });
 
     return result;
-  }, [applications, statusFilter, districtFilter, searchQuery, sortBy]);
+  }, [applications, statusFilter, districtFilter, priorityFilter, searchQuery, sortBy, onlyMyPanelTasks, currentAdminEmail]);
 
   // Handle Status Update
   const handleStatusChange = async (appId: string, newStatus: string) => {
@@ -1555,6 +1570,8 @@ export default function AdminApplicationsScreen() {
       return {
         "Application Number": a.application_number || "",
         "Full Name": a.full_name || "",
+        "Priority Score": a.priority_score ?? "",
+        "Recommendation": a.priority_tier || "",
         "Status": a.status || "",
         "Volunteer Suggestion": a.volunteer_suggestion || "",
         "Volunteer Name": a.volunteer_name || "",
@@ -1616,7 +1633,7 @@ export default function AdminApplicationsScreen() {
         "12th Board": a.Twelfth_board || a.TwelfthBoard || "",
         "12th Group / Stream": a.Twelfth_group || a.Twelfth_stream || a.TwelfthStream || "",
         "12th Pass Year": a.Twelfth_pass_year || a.TwelfthYear || "",
-        "12th Cutoff": a.Twelfth_cutoff || a.TwelfthCutoff || "",
+        "12th Cutoff": a.twelfth_cutoff ?? a.engineering_cutoff ?? a.paramedical_cutoff ?? a.Twelfth_cutoff ?? a.TwelfthCutoff ?? "",
         "12th Total Marks": a.Twelfth_total_marks || a.TwelfthTotalMarks || "",
         "12th Max Marks": a.Twelfth_max_marks || a.TwelfthMaxMarks || "",
         "12th Percentage": a.Twelfth_percentage || a.TwelfthPercentage || "",
@@ -3551,6 +3568,37 @@ export default function AdminApplicationsScreen() {
 
                 {/* Single Scroll Sections Container */}
                 <div className="space-y-6 text-xs text-black">
+                  {selectedApplicant.priority_score !== undefined && (
+                    <section className="print:hidden rounded-lg border border-brand/60 bg-brand/10 p-4 sm:p-5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="px-3 py-1 rounded-md bg-black text-brand font-mono font-bold text-sm">
+                            {selectedApplicant.priority_score} / 100
+                          </span>
+                          <span className="font-heading font-bold text-sm text-black">
+                            {selectedApplicant.priority_tier}
+                          </span>
+                        </div>
+                        {selectedApplicant.score_breakdown && (
+                          <span className="text-[11px] font-mono text-black/75">
+                            Family: {selectedApplicant.score_breakdown.family}/40 • Economic: {selectedApplicant.score_breakdown.economic}/25 • Academic: {selectedApplicant.score_breakdown.academic}/35
+                          </span>
+                        )}
+                      </div>
+                      {Array.isArray(selectedApplicant.score_reasons) && selectedApplicant.score_reasons.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {selectedApplicant.score_reasons.map((reason: string, idx: number) => (
+                            <span
+                              key={idx}
+                              className="px-2.5 py-1 rounded-md bg-white border border-black/15 text-[11px] font-semibold text-black"
+                            >
+                              {reason}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
                   <AdmissionDetails sections={selectedApplicant.reviewSections} />
 
                   {/* SECTION 8: DOCUMENTS CHECKLIST */}
@@ -4057,21 +4105,19 @@ export default function AdminApplicationsScreen() {
                     </button>
                   )}
 
-                  {/* District Filter */}
-                  {districtList.length > 0 && (
-                    <select
-                      value={districtFilter}
-                      onChange={(e) => setDistrictFilter(e.target.value)}
-                      className="bg-black/5 border border-black/15 rounded-md px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-brand cursor-pointer"
-                    >
-                      <option value="all">All Districts</option>
-                      {districtList.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  {/* Recommendation Tier Filter */}
+                  <select
+                    value={priorityFilter}
+                    onChange={(e) => setPriorityFilter(e.target.value)}
+                    aria-label="Filter by recommendation"
+                    className="bg-black/5 border border-black/15 rounded-md px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-brand cursor-pointer"
+                  >
+                    <option value="all">All Recommendations</option>
+                    <option value="Strong Recommend">Strong Recommend</option>
+                    <option value="Good Candidate">Good Candidate</option>
+                    <option value="Needs Review">Needs Review</option>
+                    <option value="Rejection Suggested">Rejection Suggested</option>
+                  </select>
                 </div>
               </section>
 
@@ -4111,12 +4157,13 @@ export default function AdminApplicationsScreen() {
                         <tr className="bg-black/5 border-b border-black/15 font-heading font-bold text-black tracking-wider uppercase text-[10px]">
                           <th className="py-3 px-4">Application No</th>
                           <th className="py-3 px-4">Student Name</th>
+                          <th className="py-3 px-4">Priority Score</th>
                           <th className="py-3 px-4">Contact Info</th>
                           <th className="py-3 px-4">District</th>
                           <th className="py-3 px-4">12th Cutoff</th>
                           <th className="py-3 px-4">Course Preference</th>
                           <th className="py-3 px-4">Family Income</th>
-                          <th className="py-3 px-4">Volunteer Suggestion</th>
+                          <th className="py-3 px-4">Current Phase</th>
                           <th className="py-3 px-4 text-center">Siblings</th>
                           <th className="py-3 px-4 text-right">Actions</th>
                         </tr>
@@ -4146,6 +4193,27 @@ export default function AdminApplicationsScreen() {
                               </p>
                             </td>
 
+                            {/* Priority Score & Recommendation */}
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <div className="flex flex-col items-start gap-1">
+                                <span className="px-2 py-0.5 rounded bg-black text-brand font-mono font-bold text-[11px]">
+                                  {app.priority_score ?? "—"}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-heading font-bold border ${app.priority_tier === "Strong Recommend"
+                                      ? "bg-brand text-black border-brand"
+                                      : app.priority_tier === "Good Candidate"
+                                        ? "bg-brand/20 text-black border-brand/60"
+                                        : app.priority_tier === "Needs Review"
+                                          ? "bg-black/5 text-black border-black/20"
+                                          : "bg-red-50 text-red-700 border-red-200"
+                                    }`}
+                                >
+                                  {app.priority_tier || "Pending"}
+                                </span>
+                              </div>
+                            </td>
+
                             {/* Contact Info */}
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-1.5 text-black">
@@ -4166,15 +4234,18 @@ export default function AdminApplicationsScreen() {
 
                             {/* 12th Cutoff */}
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              {app.Twelfth_cutoff ? (
-                                <div className="inline-block px-2 py-0.5 bg-brand/15 border border-brand/60 rounded-md font-mono font-bold text-black text-xs">
-                                  {app.Twelfth_cutoff}
-                                </div>
-                              ) : (
-                                <span className="text-black/65">—</span>
-                              )}
+                              {(() => {
+                                const cutoffVal = app.twelfth_cutoff ?? app.engineering_cutoff ?? app.paramedical_cutoff ?? app.Twelfth_cutoff ?? app.TwelfthCutoff;
+                                return cutoffVal !== null && cutoffVal !== undefined && String(cutoffVal).trim() !== "" ? (
+                                  <div className="inline-block px-2 py-0.5 bg-brand/15 border border-brand/60 rounded-md font-mono font-bold text-black text-xs">
+                                    {cutoffVal}
+                                  </div>
+                                ) : (
+                                  <span className="text-black/65">—</span>
+                                );
+                              })()}
                               <p className="text-[10px] text-black/65 truncate max-w-[120px]">
-                                {app.Twelfth_group || ""}
+                                {app.twelfth_group || app.Twelfth_group || ""}
                               </p>
                             </td>
 
@@ -4208,72 +4279,100 @@ export default function AdminApplicationsScreen() {
                               )}
                             </td>
 
-                            {/* Volunteer Suggestion Column */}
-                            <td
-                              className="py-3.5 px-4 max-w-[220px]"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {editingVolunteerId === app.id ? (
-                                <div className="flex flex-col gap-1.5">
-                                  <textarea
-                                    value={volunteerNoteInput}
-                                    onChange={(e) => setVolunteerNoteInput(e.target.value)}
-                                    placeholder="Type volunteer feedback..."
-                                    rows={2}
-                                    className="w-full text-xs p-2 bg-white border border-brand/60 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand text-black"
-                                  />
-                                  <div className="flex items-center justify-end gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingVolunteerId(null);
-                                        setVolunteerNoteInput("");
-                                      }}
-                                      className="px-2 py-0.5 text-[10px] text-black/65 hover:text-black"
-                                    >
-                                      Cancel
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={isSavingVolunteerNote}
-                                      onClick={() => handleSaveVolunteerNote(app.id)}
-                                      className="px-2.5 py-0.5 text-[10px] font-bold bg-brand text-black rounded hover:bg-brand"
-                                    >
-                                      Save
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (app.physical_volunteer_suggestion || app.volunteer_suggestion) ? (
-                                <div className="group/note flex items-start justify-between gap-1">
-                                  <div className="p-2 bg-brand/15 border border-brand/60 rounded-lg text-black text-[11px] leading-snug w-full">
-                                    <p className="line-clamp-3">{app.physical_volunteer_suggestion || app.volunteer_suggestion}</p>
-                                    {(app.physical_volunteer_name || app.volunteer_name) && (
-                                      <p className="text-[10px] text-black font-bold mt-1">
-                                        — {app.physical_volunteer_name || app.volunteer_name} {app.physical_volunteer_suggestion ? "(Physical)" : ""}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="text-[11px] text-black/65">No remarks</span>
-                              )}
-                            </td>
-
-                            {/* Siblings Count */}
+                            {/* Current Phase Column */}
                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
                               {(() => {
-                                const count = Array.isArray(app.siblings)
-                                  ? app.siblings.length
+                                const s = String(app.status || "").toLowerCase();
+                                const stage = String(app.current_stage || "").toLowerCase();
+                                const raw = `${s} ${stage}`;
+                                let line1 = "Submitted";
+                                let line2 = "";
+                                let style = "bg-black/5 text-black border-black/15";
+
+                                if (s === "selected" || s === "completed" || s === "closed" || raw.includes("admitted")) {
+                                  line1 = "Completed";
+                                  style = "bg-brand text-black border-brand";
+                                } else if (s === "rejected") {
+                                  line1 = "Rejected";
+                                  style = "bg-red-50 text-red-700 border-red-200";
+                                } else if (raw.includes("final_interview") || raw.includes("final interview") || raw.includes("direct")) {
+                                  line1 = "Final";
+                                  line2 = "Interview";
+                                  style = "bg-brand/20 text-black border-brand/60";
+                                } else if (raw.includes("video_interview") || raw.includes("video interview") || raw.includes("panel")) {
+                                  line1 = "Video";
+                                  line2 = "Interview";
+                                  style = "bg-brand/20 text-black border-brand/60";
+                                } else if (raw.includes("orientation")) {
+                                  line1 = "Online";
+                                  line2 = "Orientation";
+                                  style = "bg-black text-brand border-black";
+                                } else if (raw.includes("physical") || raw.includes("home_visit")) {
+                                  line1 = "Physical";
+                                  line2 = "Verification";
+                                  style = s.includes("done")
+                                    ? "bg-brand/25 text-black border-brand"
+                                    : "bg-brand/15 text-black border-brand/60";
+                                } else if (raw.includes("tele")) {
+                                  line1 = "Tele";
+                                  line2 = "Verification";
+                                  style = s.includes("done")
+                                    ? "bg-brand/25 text-black border-brand"
+                                    : "bg-brand/15 text-black border-brand/60";
+                                }
+
+                                return (
+                                  <span className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-md text-[10px] font-heading font-bold border leading-tight ${style}`}>
+                                    <span>{line1}</span>
+                                    {line2 && <span>{line2}</span>}
+                                  </span>
+                                );
+                              })()}
+                            </td>
+
+                            {/* Siblings Count + Gender Icons */}
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              {(() => {
+                                const sibList = Array.isArray(app.siblings) ? app.siblings : [];
+                                const count = sibList.length > 0
+                                  ? sibList.length
                                   : typeof app.siblings_count === "number"
                                     ? app.siblings_count
-                                    : (app.family_members_count ? parseInt(app.family_members_count, 10) : 0);
-                                return count > 0 ? (
-                                  <span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-black/5 text-black border border-black/15">
-                                    <UserGroupIcon className="w-3 h-3 text-black/65" />
-                                    {count} {count === 1 ? "Sibling" : "Siblings"}
+                                    : (app.sibling_count ? parseInt(app.sibling_count, 10) : 0);
+                                const safeCount = Number.isFinite(count) ? count : 0;
+                                if (safeCount <= 0) {
+                                  return <span className="font-mono text-xs text-black/65">0</span>;
+                                }
+                                const femaleCount = sibList.filter((s: any) =>
+                                  /sister|female|girl|daughter/i.test(`${s?.relationship || ""} ${s?.gender || ""}`)
+                                ).length;
+                                const maleCount = sibList.filter((s: any) =>
+                                  /brother|male|boy|son/i.test(`${s?.relationship || ""} ${s?.gender || ""}`)
+                                ).length;
+
+                                return (
+                                  <span className="inline-flex items-center justify-center gap-1.5 font-mono text-xs font-bold text-black">
+                                    <span>{safeCount}</span>
+                                    {femaleCount > 0 && (
+                                      <span
+                                        title={`${femaleCount} Female sibling${femaleCount > 1 ? "s" : ""}`}
+                                        className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-black/5 text-black/65 border border-black/15 text-[10px] leading-none"
+                                      >
+                                        ♀
+                                      </span>
+                                    )}
+                                    {maleCount > 0 && (
+                                      <span
+                                        title={`${maleCount} Male sibling${maleCount > 1 ? "s" : ""}`}
+                                        className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-black/5 text-black/65 border border-black/15 text-[10px] leading-none"
+                                      >
+                                        ♂
+                                      </span>
+                                    )}
+                                    {femaleCount === 0 && maleCount === 0 && (
+                                      <UserGroupIcon className="w-3.5 h-3.5 text-black/65" />
+                                    )}
                                   </span>
-                                ) : (
-                                  <span className="text-black/65 font-mono text-xs">0</span>
                                 );
                               })()}
                             </td>
@@ -4291,14 +4390,6 @@ export default function AdminApplicationsScreen() {
                                   title="View full application"
                                 >
                                   <EyeIcon className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrintApplicantRow(app)}
-                                  className="p-1.5 text-black hover:text-black hover:bg-brand/15 rounded-lg transition cursor-pointer"
-                                  title="Print application document"
-                                >
-                                  <PrinterIcon className="w-4 h-4" />
                                 </button>
                               </div>
                             </td>

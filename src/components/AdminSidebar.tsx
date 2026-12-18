@@ -26,6 +26,7 @@ export type AdminTab =
   | "volunteers"
   | "alumni"
   | "students"
+  | "anchors"
   | "events"
   | "posts"
   | "colleges"
@@ -118,6 +119,8 @@ export default function AdminSidebar({
       ? "alumni"
       : pathname?.includes("/admin/students")
       ? "students"
+      : pathname?.includes("/admin/anchors")
+      ? "anchors"
       : pathname?.includes("/admin/events")
       ? "events"
       : pathname?.includes("/admin/posts")
@@ -157,6 +160,12 @@ export default function AdminSidebar({
       label: "Students",
       href: "/admin/students",
       icon: UsersIcon,
+    },
+    {
+      id: "anchors" as AdminTab,
+      label: "Anchor",
+      href: "/admin/anchors",
+      icon: AcademicCapIcon,
     },
     {
       id: "events" as AdminTab,
